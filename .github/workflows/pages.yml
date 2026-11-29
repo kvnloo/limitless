@@ -1,5 +1,5 @@
 name: pages
-# The launch page now lives on Vercel (https://limitless-hermes.vercel.app/, deployed from site/).
+# The launch page now lives on Vercel (https://limitless-hermes.vercel.app/, deployed from github.com/kvnloo/limitless-site).
 # GitHub Pages publishes only redirect/, which forwards every old link there, keeping #sections.
 on:
   push:

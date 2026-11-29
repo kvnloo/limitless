@@ -2,6 +2,8 @@
 
 The **Limitless Protocol** as a [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin: a closed loop around one person's peak performance. Sleep, energy and recovery come first, then learning, then flow. The agent observes, suggests one small intervention, and checks what actually happened. It never prescribes.
 
+Launch page and vision film: [limitless-hermes.vercel.app](https://limitless-hermes.vercel.app/) (source: [kvnloo/limitless-site](https://github.com/kvnloo/limitless-site)).
+
 > [!NOTE]
 > This repo is code only. Your data stays on your machines: wearables, phone state and messages are read locally and never committed. Tests use synthetic fixtures, and `tests/test_public_hygiene.py` fails the suite if private paths, tokens or data files are ever committed.
 

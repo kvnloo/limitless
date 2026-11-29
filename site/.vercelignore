@@ -1,5 +1,0 @@
-.env*
-.gitignore
-.vercel
-node_modules
-vercel-deploy.log
