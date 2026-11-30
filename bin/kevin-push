@@ -33,6 +33,8 @@ $KEVIN_PUSH_PROFILE, else the owner's "push via <name>" reply (push-sender.json 
 sender ingest job only for a profile that exists), else config push_profile, else "intake"; the target is
 $KEVIN_PUSH_TO, else config push_to, else "telegram:kevin". limitless-doctor's "push sender" row says whether
 that profile can exist.
+On a host with push_telegram_chat_id configured, the fixed send-only Telegram relay replaces the profile
+route instead. It only uses sendMessage and keeps its token outside the Hermes gateway tree.
 Before a delivery kevin-push asks the same check (push_sender.check, files only). When it says the profile
 does not exist, hermes is not started: the row is logged "log (no sender profile)", nothing claims a key or
 counts as a send, and the exit is that of a failed send (3 with KEVIN_PUSH_STRICT=1). An unknown answer (no
@@ -69,6 +71,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from limitless import held  # noqa: E402
 from limitless import message_shape  # noqa: E402
 from limitless import push_sender  # noqa: E402
+from limitless import push_telegram_relay  # noqa: E402
 from limitless import quiet as q  # noqa: E402
 from limitless import send_gate as g  # noqa: E402
 from limitless import tier_audit  # noqa: E402
@@ -180,6 +183,7 @@ def main(argv):
     tag, title, body = args[0], g.scrub(args[1]), g.scrub(args[2])
     once = g.scrub(once if once is not None else os.environ.get("KEVIN_PUSH_ONCE", "")).strip() or None
     cls = os.environ.get("CIRCADIAN_CLASS", "report")
+    message_id = None
     ST.mkdir(parents=True, exist_ok=True)
     now = time.time()
     with sent_lock():   # read -> decide -> reserve: no other push takes the same cap slot in between
@@ -215,7 +219,11 @@ def main(argv):
             text, folded, cut = message_shape.fit(title, text, message_shape.limits(cfg))
             if folded or cut:
                 tier_audit.record(tier_audit.shape_event(folded, cut, now))   # counts only, never the text
-            if push_sender.check(cfg) == push_sender.BROKEN:
+            if push_telegram_relay.selected(cfg):
+                message_id = push_telegram_relay.send(cfg, title, text, g.SEND_TIMEOUT_S)
+                rc = 0 if message_id is not None else 1
+                how = "telegram" if rc == 0 else "log (telegram rc=1)"
+            elif push_sender.check(cfg) == push_sender.BROKEN:
                 # the profile cannot exist: no hermes, no fallback sender (choosing one is the owner's call)
                 rc, how = None, push_sender.NO_SENDER_HOW
             else:
@@ -232,7 +240,10 @@ def main(argv):
             settle(now, pending, rc == 0)   # counted only on real delivery
     with open(LOG, "a") as f:
         shown = text if verdict == "send" else body
-        f.write(json.dumps({"at": int(now), "tag": tag, "cls": cls, "title": title, "body": shown[:2000], "how": how}) + "\n")
+        receipt = {"at": int(now), "tag": tag, "cls": cls, "title": title, "body": shown[:2000], "how": how}
+        if message_id is not None:
+            receipt["message_id"] = message_id
+        f.write(json.dumps(receipt) + "\n")
     print(f"kevin-push: {how}")
     if os.environ.get("KEVIN_PUSH_STRICT") == "1" and how != "telegram":
         return 3
