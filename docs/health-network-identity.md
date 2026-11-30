@@ -234,15 +234,15 @@ Rules:
 
 ## 6. Tickets
 
-| Repo | Ticket |
-|---|---|
-| kvnloo/open-wearables | identity broker sidecar (Pocket ID + invitation codes); deployment notes for disk encryption and tailnet-only |
-| kvnloo/noop | multiple profiles, SQLCipher with a Keystore key per profile, app lock, share-by-category OW sync |
-| kvnloo/limitless | OW export extended to rides, body and heart rate; per-person state dir; `limitless-cloud-ask` |
-| kvnloo/smartscale | write body composition through OW SDK sync per profile; encrypted local store |
-| kvnloo/carol-rehit | write rides through OW SDK sync per profile; encrypted local store; the public core gets the same (open REHIT) |
-| kvnloo/open-healthspan | reader of the contract for the network seed; truth labels on every claim |
-| kvnloo/hermes-agent | none needed: every key above exists in the installed release |
+| Repo | Ticket | Issue |
+|---|---|---|
+| kvnloo/open-wearables | identity broker sidecar (Pocket ID + invitation codes); deployment notes for disk encryption and tailnet-only | [open-wearables#1](https://github.com/kvnloo/open-wearables/issues/1) |
+| kvnloo/noop | multiple profiles, SQLCipher with a Keystore key per profile, app lock, share-by-category OW sync | [noop#210](https://github.com/kvnloo/noop/issues/210) |
+| kvnloo/limitless | OW export extended to rides, body and heart rate; per-person state dir; `limitless-cloud-ask` | [limitless#172](https://github.com/kvnloo/limitless/issues/172) |
+| kvnloo/smartscale | write body composition through OW SDK sync per profile; encrypted local store | [smartscale#1](https://github.com/kvnloo/smartscale/issues/1) |
+| kvnloo/carol-rehit | write rides through OW SDK sync per profile; encrypted local store; the public core gets the same (open REHIT) | [carol-rehit#15](https://github.com/kvnloo/carol-rehit/issues/15) |
+| kvnloo/open-healthspan | reader of the contract for the network seed; truth labels on every claim | [open-healthspan#3](https://github.com/kvnloo/open-healthspan/issues/3) |
+| kvnloo/hermes-agent | none needed: every key above exists in the installed release | |
 
 The `health` profile creation, the Play fork and the dashboard data layer are Kanban cards of their own.
 
