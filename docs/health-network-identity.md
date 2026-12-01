@@ -172,7 +172,7 @@ Set each one with `hermes -p health config set KEY VALUE`, never by hand-editing
 | `mcp_servers.noop` | the NOOP agent MCP server, by hand ([noop-mcp.md](noop-mcp.md)) | phone data through the result tier filter |
 
 Limitless plugin config for this profile (its own `LIMITLESS_CONFIG` and `LIMITLESS_STATE`, one state dir per
-person): `t0_tools: ["mcp__noop__*"]`, `audit_path` set (the tier audit on), `t1_model_cmd` pointing at
+person): `tool_only: true` (no `pre_llm_call` context injection; tools only), `t0_tools: ["mcp__noop__*"]`, `audit_path` set (the tier audit on), `t1_model_cmd` pointing at
 `bin/limitless-t1-local` with `t1_bin`, `t1_model`, `t1_threads`, and `t1_check_file` with a passing
 `bin/limitless-t1-check` on file ([privacy-tiers.md](privacy-tiers.md)).
 
