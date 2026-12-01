@@ -318,7 +318,7 @@ def build(reader: StateReader, now: float, today: date, *, raw: bool = False,
           owner: Optional[dict] = None, peak: Any = _UNSET, anki_offer: Optional[str] = None,
           explain_offer: Optional[str] = None, mask: bool = True, light: Any = _UNSET,
           palace_offer: Optional[str] = None, debt: Any = _UNSET, reach: Any = _UNSET,
-          missed_brief: Any = _UNSET, hint: Any = _UNSET) -> dict:
+          missed_brief: Any = _UNSET, hint: Any = _UNSET, priorities: Any = _UNSET) -> dict:
     """{"text", "lines", "items", "age_h"} for the card; at most MAX_LINES lines.
     ``mask=False`` leaves a digit in place (never adds a raw value) so a caller that drops digit lines, as
     ui_card does through tier_audit.gate, sees it; the prompt card keeps the default.
@@ -401,6 +401,10 @@ def build(reader: StateReader, now: float, today: date, *, raw: bool = False,
         lines.append(palace_offer)    # its own line, outside MAX_LINES: the link stays whole
     if explain_offer:
         lines.append(explain_offer)   # its own last line, outside MAX_LINES: the Reply choices stay whole
+    if priorities is _UNSET:
+        priorities = tools.priorities(reader, now, today, env) if tools.priority_context(reader, env) else None
+    if priorities:
+        lines.insert(1, priorities['value']['line'])
     if not raw and MASK_DIGITS and mask:
         lines = [re.sub(r"\d+", "#", ln) for ln in lines]
     return {"text": "\n".join(lines), "lines": lines, "items": items, "age_h": digest_age}
@@ -452,18 +456,19 @@ class CardCache:
         owed = debt_line(reader, now, today, env)   # the sleep file and the phone's nights change it: part of the key
         self.palace = (pal["line"], pal["wake"]) if pal["line"] else None
         cfg = self._config_for(env)
+        priority = tools.priorities(reader, now, today, env) if tools.priority_context(reader, env) else None
         reach = _push_reach.key(cfg, reader.path, env)   # stats only: the profile dirs and the push log's mtime
         key = (str(reader.path), win["value"], today, raw, tuple(reader.mtime(n) for n in CARD_FILES),
                tuple(getattr(labeler, "cmd", None) or ()), _owner_text(owner), _aw_mtime(reader, env),
                _desktop_tick(now, env), _passive_mtime(reader, env), word, offer, lit, explain, pal["line"], owed,
-               reach, _missed_brief.key(reader.path))   # stats only: the wake event files
+               reach, _missed_brief.key(reader.path), priority['value']['line'] if priority else None)   # stats only: the wake event files
         if key != self._key or (self._until is not None and now > self._until):
             late = missed(reader, now, env, cfg)
             why = reach_reason(reader, today, env, cfg)
             self._text = build(reader, now, today, raw=raw, win=win, bands=bands, labeler=labeler,
                                owner=owner, env=env, peak=word, anki_offer=offer, light=lit,
                                explain_offer=explain, palace_offer=pal["line"], debt=owed,
-                               reach=why, missed_brief=late,
+                               reach=why, missed_brief=late, priorities=priority,
                                hint=reach_hint(reader, env, cfg) if why else None)["text"]
             self._until = late.get("until") if late.get("missed") else None
             self._key = key

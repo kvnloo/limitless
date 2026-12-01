@@ -1,6 +1,8 @@
 """Tool bodies as plain functions of (reader, now, ...) returning evidence envelopes. Handlers live in plugin.py."""
 from __future__ import annotations
 
+from . import priorities as _priorities
+
 from datetime import date, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Mapping, Optional
@@ -567,7 +569,8 @@ def skill_tree(state_dir, now: float, today: date) -> dict:
     None and the digit-free T1 label "Foundation open, one habit kept". No score, level or streak. Read-only:
     nothing is written, sent or started."""
     t, tier = skill_tree_parts(state_dir, now, today)
-    return {"value": {"layers": t}, "modality": SKILL_TREE_MODALITY, "age_h": None, "evidence_tier": tier,
+    report = priorities(StateReader(Path(state_dir)), now, today)['value']
+    return {"value": {"layers": t, "bottleneck": report['bottleneck'], "priority_line": report['line']}, "modality": SKILL_TREE_MODALITY, "age_h": None, "evidence_tier": tier,
             "label": _t1(_skill_tree.label(t), SKILL_TREE_MODALITY), "note": SKILL_TREE_NOTE}
 
 
@@ -1237,12 +1240,51 @@ def propose_state(reader: StateReader, now: float, today: date, bands: Optional[
     return state, tiers
 
 
+def _priority_snapshot(reader, now, today, env=None, home=None, tz=None):
+    return _priorities.snapshot(reader, now, today, env, home, tz,
+                                screen_rows=jobs_runner.person_rows(reader, env, home))
+
+
+def priority_context(reader, env=None, home=None):
+    """Render the extra report row when the profile has enrolled or configured an outcome source."""
+    return (reader.sleep_file(env, home) is not None or (reader.path / 'profile.json').is_file()
+            or (reader.path / 'priority-outcomes.jsonl').is_file())
+
+
+def priorities(reader, now, today, env=None, home=None, tz=None):
+    report, _ = _priority_snapshot(reader, now, today, env, home, tz)
+    root = report['bottleneck']
+    tier = 'none' if root is None else root['evidence_tier']
+    return {'value': report, 'modality': 'derived', 'age_h': None,
+            'evidence_tier': 'none' if tier == 'none' else 'indirect',
+            'label': _t1(report['line'], 'derived')}
+
+
+_HABIT_PRIORITIES = {
+    'daylight_after_wake': 'light', 'lights_down_at_wind_down': 'light',
+    'phone_sleeps_outside': 'sleep', 'easy_ride': 'movement', 'stand_after_long_block': 'movement',
+    'short_review_after_focus': 'learning-flow', 'next_step_before_break': 'learning-flow',
+    'feeds_free_first_hour': 'learning-flow', 'feed_circuit_breaker': 'learning-flow',
+}
+
+
 def propose(reader: StateReader, now: float, today: date, bands: Optional[Mapping] = None,
-            env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None) -> dict:
-    """limitless_propose: propose.propose over propose_state, as propose.derived's envelope. Read-only: it
-    only suggests; nothing is written, sent, scheduled or started."""
+            env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None,
+            *, offer_compensation: bool = False) -> dict:
+    """Build a proposal. Explicit chat calls can claim one compensation note; nothing is sent or started."""
     state, tiers = propose_state(reader, now, today, bands, env, home)
-    return _propose.derived(_propose.propose(state), tiers)
+    report, ctx = _priority_snapshot(reader, now, today, env, home)
+    habit = (reader.habit() or {}).get('habit')
+    match = _habit_catalogue.find(habit)
+    layer = _HABIT_PRIORITIES.get(match['id']) if match else None
+    result = _propose.propose(state, report, layer)
+    root = report['bottleneck']
+    tiers['priorities'] = ('indirect' if root and root['evidence_tier'] != 'none' else 'none')
+    if offer_compensation and result['rule_id'] == 'priority-hold':
+        note = _priorities.compensation(reader, report, ctx, now, today, env, home)
+        if note and _priorities.mark_once(reader, today, root['id']):
+            result['compensation'] = note[1]
+    return _propose.derived(result, tiers)
 
 
 def ideas(reader: StateReader, now: float, raw: bool = False, env: Optional[Mapping[str, str]] = None,

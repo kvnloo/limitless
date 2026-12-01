@@ -8,7 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -61,6 +61,16 @@ class Tool(unittest.TestCase):
             h["checkins"][TODAY.isoformat()] = answer
         (self.st / "habit.json").write_text(json.dumps(h))
 
+    def sleep_ready(self, **config):
+        self.config(sleep_file='sleep.jsonl', **config)
+        (self.st / 'profile.json').write_text(json.dumps({'goals': ['focus-learning']}))
+        rows = []
+        for i in range(1, 8):
+            night = TODAY - timedelta(days=i)
+            wake = datetime.combine(night + timedelta(days=1), datetime.min.time(), timezone.utc).timestamp() + 8 * 3600
+            rows.append(dict(night=night.isoformat(), asleep_s=28800, start=wake - 28800, end=wake, source='ring'))
+        (self.st / 'sleep.jsonl').write_text('\n'.join(map(json.dumps, rows)))
+
     def state(self):
         return tools.propose_state(StateReader(self.st), NOW, TODAY, env=self.env)[0]
 
@@ -94,8 +104,11 @@ class Tool(unittest.TestCase):
         self.assertEqual(re.findall(r"\d", json.dumps(v)), [])
         self.assertEqual(re.findall(r"\d", res["label"]["label"]), [])
 
-    def test_habit_unanswered_suggests_the_checkin(self):
+    def test_habit_aligned_with_sleep_can_still_suggest_checkin(self):
         self.habit_today()
+        path = self.st / 'habit.json'
+        habit = json.loads(path.read_text())
+        path.write_text(json.dumps(dict(habit, habit='Phone sleeps outside the bedroom')))
         res = self.call()
         self.assertEqual((res["value"]["action"], res["value"]["rule_id"]),
                          ("answer today's habit check-in", "habit-checkin"))
@@ -126,20 +139,20 @@ class Tool(unittest.TestCase):
 
     def test_trough_with_anki_set(self):
         self.woke(7)
-        self.config(anki_collection=str(Path(self.tmp.name) / "collection.anki2"))
+        self.sleep_ready(anki_collection=str(Path(self.tmp.name) / "collection.anki2"))
         st = self.state()
         self.assertEqual((st["window"], st["anki"]), ("trough", "set"))
         self.assertEqual(self.call()["value"]["rule_id"], "anki-trough")
 
     def test_trough_with_a_palace_link_and_no_anki(self):
         self.woke(7)
-        self.config(palace_link="palace://example")
+        self.sleep_ready(palace_link="palace://example")
         st = self.state()
         self.assertEqual((st["window"], st["anki"], st["palace"]), ("trough", "not set", "set"))
         res = self.call()
         self.assertEqual((res["value"]["rule_id"], res["value"]["action"]), ("palace-trough", "a short memory palace walk"))
         self.assertEqual(res["label"]["label"], "a short memory palace walk")
-        self.config(palace_link="palace://example", anki_collection=str(Path(self.tmp.name) / "collection.anki2"))
+        self.sleep_ready(palace_link="palace://example", anki_collection=str(Path(self.tmp.name) / "collection.anki2"))
         self.assertEqual(self.call()["value"]["rule_id"], "anki-trough")   # one learning offer per trough
         self.config(palace_link="palace://room-seven-has-a-digit-7")
         self.assertEqual(self.state()["palace"], "not set")   # a link that cannot ride in a line is off

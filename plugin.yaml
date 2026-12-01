@@ -38,6 +38,7 @@ provides_tools:
   - limitless_phase
   - limitless_explain_back
   - limitless_propose
+  - limitless_priorities
   - limitless_palace
   - limitless_schedule
   - limitless_card_view
