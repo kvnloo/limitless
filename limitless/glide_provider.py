@@ -48,10 +48,9 @@ BY_UNKNOWN = "unknown"
 SOURCE = "glide"
 
 NOT_CONFIGURED, FILE_MISSING, UNREADABLE = "not configured", "file missing", "unreadable"
-OLDER_GLIDE = "older Glide (no wind-down event key)"
 WD_OPEN, WD_ENDED, NO_WIND_DOWN = "ok: wind-down open", "ok: wind-down ended", "ok: no wind-down yet"
 FOCUS_RUNNING = "ok: focus block running"
-SOURCE_STATUSES = (NOT_CONFIGURED, FILE_MISSING, UNREADABLE, OLDER_GLIDE, WD_OPEN, WD_ENDED, NO_WIND_DOWN,
+SOURCE_STATUSES = (NOT_CONFIGURED, FILE_MISSING, UNREADABLE, WD_OPEN, WD_ENDED, NO_WIND_DOWN,
                    FOCUS_RUNNING)
 
 Now = Union[float, int, Callable[[], float], None]
@@ -108,10 +107,10 @@ def attention(env: Optional[Mapping[str, str]] = None, home: Optional[Path] = No
 
 
 def path_status(path, now) -> str:
-    """One of SOURCE_STATUSES for the attention file at ``path`` at ``now``, the way GlideProvider reads it: a
-    running block first, then the ``wind_down`` key (open until ``ended`` or WIND_DOWN_MAX_S after ``started``;
-    a malformed key reads as absent, i.e. older Glide; ``null`` is no wind-down yet). Without a numeric ``now``
-    no block counts and an event is open until it has an ``ended``. Never raises; read-only; no clock."""
+    """One of SOURCE_STATUSES for the attention file: a running block first, then the explicit wind-down
+    event (open until ``ended`` or WIND_DOWN_MAX_S after ``started``). A missing, null or malformed event
+    is no wind-down yet, not a version signal. Without a numeric ``now`` no block counts and an event is
+    open until it has an ``ended``. Never raises; read-only; no clock."""
     try:
         return _path_status(path, now)
     except Exception:  # noqa: BLE001 - a status in words, never a traceback
@@ -136,15 +135,13 @@ def _path_status(path, now) -> str:
         start, end = _num(block.get("start")), _num(block.get("end"))
         if start is not None and end is not None and start <= now < end:
             return FOCUS_RUNNING
-    if WIND_DOWN_KEY not in data:
-        return OLDER_GLIDE
-    raw = data[WIND_DOWN_KEY]
+    raw = data.get(WIND_DOWN_KEY)
     if raw is None:
         return NO_WIND_DOWN
     at = now if now is not None else _finite(raw.get("started")) if isinstance(raw, dict) else None
     ev = wind_down_event(data, at)
     if ev is None:
-        return OLDER_GLIDE
+        return NO_WIND_DOWN
     if now is None:
         return WD_OPEN if ev["ended"] is None else WD_ENDED
     is_open = (ev["ended"] is None or now < ev["ended"]) and now - ev["started"] <= WIND_DOWN_MAX_S
