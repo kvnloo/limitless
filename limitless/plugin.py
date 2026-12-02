@@ -190,7 +190,11 @@ def _palace(args, now):
 
 
 def _propose(args, now):
-    return tools.propose(_reader(), now, date.fromtimestamp(now), _bands())
+    return tools.propose(_reader(), now, date.fromtimestamp(now), _bands(), offer_compensation=True)
+
+
+def _priorities(args, now):
+    return tools.priorities(_reader(), now, date.fromtimestamp(now))
 
 
 def _schedule(args, now):
@@ -586,17 +590,24 @@ card's offer, a short walk in the person's own memory-palace app with their link
 words. Modality derived. The plugin only offers the link: it never runs the walk, counts walks or keeps a score \
 or streak, and has no push or job of its own. Offer it only when it says fits now, at most once, and ask first. \
 Read-only; nothing is written, marked or sent."), _palace, "🏛️"),
+    "limitless_priorities": (_schema(
+        "limitless_priorities",
+        "The first outcome to work on, in words. Sleep always comes first when short or unmeasured. "
+        "Returns the goals, ordered layers, verdicts with evidence, bottleneck and one line. "
+        "Unknown means measure first. No raw data, dosing advice, writes or sends."), _priorities, "🧭"),
     "limitless_propose": (_schema(
         "limitless_propose",
         "The one small thing that fits now, from a short rule table the person can read (docs/propose.md), \
 or NO_SUGGESTION when nothing clearly fits; doing nothing is the default. First match wins: asleep, quiet \
 (off, quiet tonight, snoozed), a focus block or focused mode give NO_SUGGESTION; then an open post-wake peak \
-with a peak ask waiting (decide the one waiting ask), a trough window with an Anki collection set (a short \
+with a peak ask waiting (decide the one waiting ask). Then the outcome priority gate holds higher-layer offers. \
+Otherwise, a trough window with an Anki collection set (a short \
 Anki review), a trough window with no Anki collection and a memory palace link set (a short memory palace walk), \
 a running habit week with today unanswered (answer today's habit check-in). Unknown labels \
 never trigger a rule; no rule uses a clock time. The value is {action, because, rule_id, evidence (the label \
 names used), note}, digit-free; modality derived, evidence_tier the weakest of the labels used. It only \
-suggests: the agent must ask the person before doing anything. Read-only; nothing is written, sent, \
+suggests: the agent must ask the person before doing anything. A compensation note is offered once per \
+priority per week; read that note once without adding amounts or inferring causation. Nothing is sent, \
 scheduled or started."), _propose, "🪶"),
     "limitless_schedule": (_schema(
         "limitless_schedule",

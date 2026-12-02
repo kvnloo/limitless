@@ -88,7 +88,8 @@ class Review(unittest.TestCase):
         self.write("rides.jsonl", ride_rows())
         self.write("screen-events.jsonl", screen_rows((1, 2, 3)))
         lines = self.review()
-        self.assertEqual(lines[1:], [weekly_target.REVIEW_ON_THE_WAY, "Rides this week: two, more than last week.",
+        self.assertIn("too few nights with sleep and wake times", lines[2])
+        self.assertEqual(lines[1:2] + lines[3:], [weekly_target.REVIEW_ON_THE_WAY, "Rides this week: two, more than last week.",
                                      "Sleep: wearable on most nights; phone proxy says longer."])
         self.assertEqual(re.findall(r"\d", lines[-1]), [])
 
@@ -96,11 +97,12 @@ class Review(unittest.TestCase):
         self.write("screen-events.jsonl", screen_rows((1, 2)))
         self.assertEqual(self.review()[-1], "Sleep: wearable on no nights; phone proxy has no night to compare.")
 
-    def test_no_sleep_data_leaves_the_review_unchanged(self):
+    def test_no_sleep_data_means_measure_first_when_configured(self):
         self.assertEqual(self.review(), [jobs.week_review_text(self.habit), weekly_target.REVIEW_ON_THE_WAY])
         self.configure(sleep_file="absent.jsonl")
         (self.st / "jobs-sent.jsonl").unlink()
-        self.assertEqual(self.review(), [jobs.week_review_text(self.habit), weekly_target.REVIEW_ON_THE_WAY])
+        self.assertEqual(self.review(), [jobs.week_review_text(self.habit), weekly_target.REVIEW_ON_THE_WAY,
+                                        "Sleep comes first: measure first: not enough comparable data for sleep duration and timing."])
 
     def test_week_sleep_helper(self):
         self.configure(sleep_file="sleep.jsonl")
@@ -118,7 +120,8 @@ class Review(unittest.TestCase):
     def test_a_broken_sleep_file_does_not_stop_the_review(self):
         self.configure(sleep_file="sleep.jsonl")
         (self.st / "sleep.jsonl").mkdir()
-        self.assertEqual(self.review(), [jobs.week_review_text(self.habit), weekly_target.REVIEW_ON_THE_WAY])
+        self.assertEqual(self.review(), [jobs.week_review_text(self.habit), weekly_target.REVIEW_ON_THE_WAY,
+                                        "Sleep comes first: measure first: not enough comparable data for sleep duration and timing."])
 
     def test_the_sleep_file_is_never_written(self):
         self.configure(sleep_file="sleep.jsonl")
@@ -129,7 +132,7 @@ class Review(unittest.TestCase):
         self.assertEqual((p.read_bytes(), p.stat().st_mtime_ns), before)
 
 
-class CardHasNoSleepToolLine(unittest.TestCase):
+class CardShowsPriorityNotTheSleepToolLine(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -143,7 +146,7 @@ class CardHasNoSleepToolLine(unittest.TestCase):
         today = datetime.fromtimestamp(now).date()
         return card.build(StateReader(self.st), now, today, raw=raw, env=self.env, owner={"value": None})["lines"]
 
-    def test_the_card_is_the_same_five_lines_with_a_sleep_file(self):
+    def test_the_card_adds_only_the_priority_line_with_a_sleep_file(self):
         before = {raw: self.build(raw) for raw in (False, True)}
         self.assertEqual(len(before[False][1:]), 5)   # the header, then five label lines
         today = datetime.fromtimestamp(1894708800.0).date()
@@ -153,7 +156,7 @@ class CardHasNoSleepToolLine(unittest.TestCase):
         self.cfg.write_text(json.dumps({"sleep_file": "sleep.jsonl"}))
         for raw in (False, True):
             lines = self.build(raw)
-            self.assertEqual(lines, before[raw])
+            self.assertEqual(lines, [before[raw][0], "Sleep comes first: measure first: not enough comparable data for sleep duration and timing.", *before[raw][1:]])
             self.assertNotIn("wearable", "\n".join(lines).lower())
 
 

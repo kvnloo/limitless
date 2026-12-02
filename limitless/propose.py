@@ -42,13 +42,14 @@ STATE_KEYS = {
     "palace": ("set", "not set"),
     "habit_week": ("running", "not running"),
     "habit_today": ("Done", "No", "Skipped", "unlogged"),
+    "priority_hold": (True,),
 }
 
 # How each ``because`` names a label (the words it cites, never a number).
 LABEL_WORDS = {"asleep": "asleep", "quiet": "quiet", "focus_block": "focus block", "mode": "mode",
                "post_wake_peak": "post-wake peak", "peak_ask": "peak ask", "window": "window", "anki": "Anki",
                "palace": "memory palace link",
-               "habit_week": "habit week", "habit_today": "today"}
+               "habit_week": "habit week", "habit_today": "today", "priority_hold": "priority"}
 
 # The rule table, in order. ``when``: label name -> the values that satisfy it (all must hold).
 RULES = (
@@ -63,6 +64,8 @@ RULES = (
     {"id": "peak-ask", "when": {"post_wake_peak": ("open",), "peak_ask": ("waiting",)},
      "action": "decide the one waiting ask",
      "because": "post-wake peak is open and a peak ask is waiting: one decision fits this stretch"},
+    {"id": "priority-hold", "when": {"priority_hold": (True,)}, "action": NO_SUGGESTION,
+     "because": "the lowest unresolved priority comes first"},
     {"id": "anki-trough", "when": {"window": ("trough",), "anki": ("set",)}, "action": "a short Anki review",
      "because": "a trough window is open and an Anki collection is set: a light review fits a lighter moment"},
     {"id": "palace-trough", "when": {"window": ("trough",), "anki": ("not set",), "palace": ("set",)},
@@ -113,11 +116,27 @@ def derived(result: Mapping, tiers: Mapping) -> dict:
             "label": label(result)}
 
 
-def propose(state: Any) -> dict:
+def propose(state: Any, priorities=None, habit_layer=None) -> dict:
     """The first rule in RULES whose conditions all hold for ``state``, as ``{action, because, rule_id,
     evidence}``; NO_SUGGESTION (DEFAULT_ID, no evidence) when none does or ``state`` is not a dict."""
     if isinstance(state, Mapping):
+        if priorities is not None:
+            state = {k: v for k, v in state.items() if k != 'priority_hold'}
+        root = priorities['bottleneck'] if priorities is not None else None
+        if root:
+            order = priorities['order']
+            candidate = next((rule['id'] for rule in RULES if _matches(rule, state)), None)
+            layer = {'anki-trough': 'learning-flow', 'palace-trough': 'learning-flow',
+                     'habit-checkin': habit_layer}.get(candidate)
+            if layer not in order or order.index(layer) > order.index(root['id']):
+                state = dict(state, priority_hold=True)
         for rule in RULES:
+            if rule['id'] == 'priority-hold':
+                if root and state.get('priority_hold') is True:
+                    return dict(action=NO_SUGGESTION, because=priorities['line'], rule_id=rule['id'],
+                                evidence=['priorities'])
+                if priorities is not None:
+                    continue
             if _matches(rule, state):
                 return {"action": rule["action"], "because": rule["because"], "rule_id": rule["id"],
                         "evidence": list(rule["when"])}

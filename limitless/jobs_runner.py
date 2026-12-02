@@ -142,7 +142,7 @@ def body(spec: jobs.JobSpec, habit: Optional[dict] = None, phone: Optional[dict]
          overnight: str = "", rides_line: str = "", sleep_line: str = "", fragment: str = "",
          anki_line: str = "", target_days: Optional[int] = None, naps_line: str = "",
          wind_down_line: str = "", rule_line: str = "", presleep_line: str = "", ideas_line: str = "",
-         experiment_line: str = "", delivery_line: str = "", reflex_line: str = "") -> str:
+         experiment_line: str = "", delivery_line: str = "", reflex_line: str = "", priority_line: str = "") -> str:
     """The plain-words message for one job. The habit check-in names this week's habit; every body that asks
     (habit check-in, week review, MIQ) ends in its one_tap.choices_line, so one_tap.is_one_tap holds.
 
@@ -176,7 +176,7 @@ def body(spec: jobs.JobSpec, habit: Optional[dict] = None, phone: Optional[dict]
         return "\n".join(x for x in (_BODY[spec.name], overnight, wind_down_line,
                                       one_tap.choices_line(MIQ_ANSWERS)) if x)
     if spec.name == jobs.WEEK_REVIEW.name:
-        return "\n".join(x for x in (jobs.week_review_text(habit, synced), weekly_target.review_line(target),
+        return "\n".join(x for x in (jobs.week_review_text(habit, synced), weekly_target.review_line(target), priority_line,
                                       passive, flow, fragment, reflex_line, body_line,
                                       rides_line, sleep_line, presleep_line, naps_line, anki_line, ideas_line,
                                       delivery_line, experiment_line, rule_line,
@@ -197,6 +197,13 @@ def week_review_body(state_dir, habit: Optional[dict], synced: Optional[dict] = 
     """The week review's whole message (body for jobs.week_review(habit)) with every review line read from
     ``state_dir``: the one text run_once sends and limitless_card_view shows. ``now`` bounds the idea-ledger
     week; without it there is no ideas line. Read-only; never sends."""
+    from . import tools
+
+    priority_line = ''
+    if now is not None and today is not None:
+        reader = StateReader(Path(state_dir))
+        if tools.priority_context(reader, env, home):
+            priority_line = tools.priorities(reader, now, today, env, home, tz)['value']['line']
     return body(jobs.week_review(habit), habit, None, synced, week_flow(state_dir, habit, env, home, tz),
                 week_passive(state_dir, habit, env, home), week_body(state_dir, env, home, today),
                 rides_line=week_rides(state_dir, env, home, today),
@@ -209,7 +216,7 @@ def week_review_body(state_dir, habit: Optional[dict], synced: Optional[dict] = 
                 presleep_line=week_presleep_hr(state_dir, env, home, today),
                 experiment_line=week_experiment(state_dir, habit, today, env, home),
                 ideas_line=week_ideas(state_dir, now, env, home) if now is not None else "",
-                delivery_line=week_delivery(state_dir, env, home, today, tz, now))
+                delivery_line=week_delivery(state_dir, env, home, today, tz, now), priority_line=priority_line)
 
 
 def delivered(result: object) -> bool:

@@ -72,11 +72,15 @@ def week_lines(reader: StateReader, now: float, today: date, env: Mapping[str, s
     return lines, _tier("self_report", None if at is None else max(0.0, now - at) / 3600)
 
 
-def skill_tree_lines(state_dir, now: float, today: date):
+def skill_tree_lines(state_dir, now: float, today: date, env=None, home=None, tz=None):
     """(lines, evidence_tier) of the skill tree: one line per layer (skill_tree.lines) over the same tree and
     tier limitless_skill_tree returns. Read-only."""
     t, tier = tools.skill_tree_parts(state_dir, now, today)
-    return skill_tree.lines(t), tier
+    reader = StateReader(Path(state_dir))
+    lines = skill_tree.lines(t)
+    if tools.priority_context(reader, env, home):
+        lines.insert(0, tools.priorities(reader, now, today, env, home, tz)['value']['line'])
+    return lines, tier
 
 
 def view(state_dir, now: float, today: date, kind: str = "state", env: Optional[Mapping[str, str]] = None,
@@ -97,7 +101,7 @@ def view(state_dir, now: float, today: date, kind: str = "state", env: Optional[
     elif kind == "week":
         lines, tier = week_lines(reader, now, today, env, home, tz)
     else:
-        lines, tier = skill_tree_lines(reader.path, now, today)
+        lines, tier = skill_tree_lines(reader.path, now, today, env, home, tz)
     r = ui_card.render(ui_card.TITLES[kind], lines, kind, env=env, now=now)
     out_dir = ui_card.card_dir(env, home)
     path = ui_card.write(out_dir, r["html"]) if out_dir is not None and write else None

@@ -76,9 +76,10 @@ class Build(Base):
         self.wearable(6)
         lines = self.build()["lines"]
         self.assertEqual(lines.count("a lot of sleep debt"), 1)
-        self.assertTrue(lines[2].startswith("sleep "), lines)
-        self.assertEqual(lines[3], "a lot of sleep debt")
-        self.assertLessEqual(len(lines), card.MAX_LINES)
+        self.assertIn("comes first", lines[1])
+        index = lines.index("a lot of sleep debt")
+        self.assertTrue(lines[index - 1].startswith("sleep "), lines)
+        self.assertLessEqual(len(lines), card.MAX_LINES + 1)  # priority line is separate
 
     def test_wearable_beats_the_phone_on_the_card(self):
         self.wearable(8)
@@ -118,7 +119,7 @@ class Build(Base):
         self.wearable(6)
         lines = self.build(anki_offer="trough: a short Anki review fits now", peak="post-wake peak: open",
                            light="Light: outdoor light now helps set the day.")["lines"]
-        self.assertLessEqual(len(lines), card.MAX_LINES)
+        self.assertLessEqual(len(lines), card.MAX_LINES + 1)  # priority line is separate
         self.assertIn("a lot of sleep debt", lines)
 
 

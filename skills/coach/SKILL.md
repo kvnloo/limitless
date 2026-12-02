@@ -30,6 +30,7 @@ Every coaching turn runs these four steps in order, and stops wherever the perso
 | Is now a good moment for a decision or a review? | limitless_window |
 | What part of the day am I in? | limitless_phase |
 | What is the one small thing that fits now? | limitless_propose |
+| Which outcome comes first, and why? | limitless_priorities |
 | What happened while I was away? | limitless_catchup |
 | How is this week's habit going? Start one (with confirm) | limitless_habit |
 | What habit could I try next? | limitless_habit_next |

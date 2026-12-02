@@ -111,7 +111,11 @@ class Handlers(unittest.TestCase):
             self.assertIsNotNone(res["value"], name)
             lab = res["label"]
             self.assertEqual(lab["tier"], "T1", name)
-            self.assertIn(lab["label"], ("fresh", "stale", "missing", "unknown"), name)
+            if name == 'limitless_priorities':
+                self.assertEqual(lab['label'], res['value']['line'])
+                self.assertIn('measure first', lab['label'])
+            else:
+                self.assertIn(lab["label"], ("fresh", "stale", "missing", "unknown"), name)
             self.assertEqual(re.findall(r"\d", lab["label"]), [], name)
 
     def test_status_is_fresh_and_its_value_is_unchanged(self):

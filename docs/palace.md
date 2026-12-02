@@ -68,7 +68,7 @@ $ limitless_palace {}
 $ limitless_palace {}
 {"age_h": null, "evidence_tier": "indirect", "label": {"label": "fits now", "modality": "derived", "tier": "T1"}, "modality": "derived", "value": {"label": "fits now", "line": "A short memory palace walk fits now. palace://example"}}
 $ limitless_propose {}
-{"label": {"label": "a short memory palace walk", "modality": "derived", "tier": "T1"}, "rule_id": "palace-trough"}
+{"label": {"label": "no suggestion", "modality": "derived", "tier": "T1"}, "rule_id": "priority-hold"}
 # the first trough turn
 card ends: A short memory palace walk fits now. palace://example
 mark: ['offered_at', 'wake_at']
@@ -83,7 +83,7 @@ $ limitless_palace {}
 $ limitless_palace {}
 {"age_h": null, "evidence_tier": "indirect", "label": {"label": "not now: an Anki review was offered in this trough, and one learning offer per trough is enough", "modality": "derived", "tier": "T1"}, "modality": "derived", "value": {"label": "not now: an Anki review was offered in this trough, and one learning offer per trough is enough"}}
 $ limitless_propose {}
-{"label": {"label": "a short Anki review", "modality": "derived", "tier": "T1"}, "rule_id": "anki-trough"}
+{"label": {"label": "no suggestion", "modality": "derived", "tier": "T1"}, "rule_id": "priority-hold"}
 ```
 
 ## Tests

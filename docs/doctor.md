@@ -413,7 +413,8 @@ tool limitless_missed_brief: off: no push log set (config push_log), so a missed
 tool limitless_uptime: missing: fewer than a week of sync runs name their stale inputs
 tool limitless_phase: live: answers from a proxy
 tool limitless_explain_back: stale: answers, but its evidence is stale or of unknown age
-tool limitless_propose: stale: answers, but its evidence is stale or of unknown age
+tool limitless_propose: live: answers, with nothing measured behind it yet
+tool limitless_priorities: live: answers, with nothing measured behind it yet
 tool limitless_palace: off: no memory palace link set (config palace_link)
 tool limitless_schedule: live: answers from direct evidence
 tool limitless_card_view: off: no card dir set (config card_dir): the card is rendered only

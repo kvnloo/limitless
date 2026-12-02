@@ -74,6 +74,7 @@ only three nights, no baseline:
 
 the state card (pre_llm_call, no raw opt-in), with no digest or habit in this state dir:
   [limitless] state card (coarse labels; limitless_state has detail)
+  Sleep comes first: measure first: the wearable has too few nights with sleep and wake times.
   window: unknown
   sleep unknown (no digest in the last day); readiness unknown (no digest in the last day)
   a lot of sleep debt

@@ -5,7 +5,7 @@ The coach contract is: explain, suggest with evidence, prepare, and commit only 
 fits now?" from a rule table the person can read, and says `NO_SUGGESTION` when nothing clearly fits.
 Doing nothing is the default: a suggestion only appears when a rule clearly beats it.
 
-It never writes, sends, schedules or starts anything. The agent asks the person before doing anything.
+It never sends, schedules, or starts anything. After the quiet and focus rules, it holds higher-layer offers under the [optimization iceberg](priorities.md). A compensation note claims one local receipt before it is returned. The agent asks the person before doing anything.
 
 ## Inputs
 
