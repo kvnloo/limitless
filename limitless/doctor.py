@@ -407,7 +407,7 @@ def glide_source_row(cfg: Mapping, now: float, env: Optional[Mapping[str, str]] 
     """Whether Glide's attention file is wired in (glide_provider.path_status over the path GlideProvider
     reads: $LIMITLESS_GLIDE_ATTENTION, else config ``glide_attention``): live with the ``ok: ...`` words (a
     focus block running, wind-down open or ended, or no wind-down yet); missing with ``not configured: <hint
-    naming the config key>``, ``file missing``, ``unreadable`` or ``older Glide (no wind-down event key)``.
+    naming the config key>``, ``file missing`` or ``unreadable``.
     Words only: never the path or a time. Kind ``source``: --strict does not count it. Read-only."""
     from . import glide_provider as gp
     env = os.environ if env is None else env
