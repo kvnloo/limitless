@@ -17,12 +17,18 @@ and, while the owner's reply is what moves the outage on, the reply that fixes i
 | `the sender profile was deleted` | the sender profile is missing (below) and `hermes profile delete` left its tombstone at `<Hermes home>/profiles/.deleted/<profile>` (`push_sender.tombstoned`: Hermes' marker file exists, `named_profile_is_deleted`; it is never opened), even with the dir still beside it, as `hermes -p` refuses that one too; restoring it brings pushes back |
 | `the sender profile is missing` | `push_sender.check` is broken: kevin-push's profile (`KEVIN_PUSH_PROFILE`, else the owner's `push via <name>` reply in `push-sender.json`, else config `push_profile`) is not `default` and `<Hermes home>/profiles/<profile>` is not live the way `hermes -p` decides it (`push_sender.is_live`, hermes_constants.py `named_profile_is_live`: a dir that holds an identity marker, `named_profile_has_identity` over `_PROFILE_IDENTITY_MARKERS`, with no tombstone, `named_profile_is_deleted`); a dir with no marker reads missing too |
 | `the profile you named was set but could not send, so it may have no Telegram bot; reply push via another profile` | `push_recovery.stage` over the same log is `UNKNOWN_FAILED`: an outage is open, the owner's `push via <name>` reply was applied on an `unknown:` readiness answer (the ingest mark's `applied_unknown`, e.g. a token that may sit in a secret source) and its confirmation failed to send; held by Sleep mode or not sent yet says nothing new |
+| `the send-only relay is not set up` | config `push_telegram_chat_id` is set, so kevin-push sends through the send-only Telegram relay ([push-telegram-relay.md](push-telegram-relay.md)) and ignores the Hermes profile, and `push_telegram_relay.readiness` is not `set` (the chat id is not a positive JSON integer, or the token file is missing, a symlink, not `0600`, not this user's, empty or too big; an `lstat` only, the token is never opened) |
 | `the last pushes failed to send` | the delivery audit of config `push_log` over the last seven local days has `send_failures` failing: the window's last transport attempts are `delivery_audit.SEND_FAIL_RUN` or more `log (telegram rc=N)` rows in a row (`delivery_audit.SEND_FAILING`) |
 
 The rules:
 
 - One line, never two: a deleted sender wins, then a missing one, then the named profile that could not send, then the failing
   pushes.
+- While the send-only relay is selected (`push_telegram_relay.selected`) the three profile reasons are never said:
+  kevin-push does not use the profile then, so a missing or deleted legacy profile is not an outage. The relay's
+  own readiness and the failing pushes are said instead, in that order, and the reply hint below is off (no
+  `push via` reply changes the relay). `push_reach.key` carries the relay's readiness words instead of
+  `push_sender.check`'s, so the cached card sees a token file or mode change.
 - No line when the sender is set and the last transport attempt was delivered, and none when neither fact can be
   told (no Hermes home, no push log set, a log that cannot be read, no row this week): unknown is silent, never
   alarming. One failure after a delivery is not yet an outage (the audit's own run length).

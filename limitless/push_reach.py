@@ -1,6 +1,7 @@
 """Push reach: whether phone pushes can reach the person, in words, for the state card and limitless_status.
 
-    r = reason(cfg, state_dir, today, env)   # SENDER_DELETED / SENDER_MISSING / SENDER_NO_BOT / SEND_FAILING / None
+    r = reason(cfg, state_dir, today, env)   # SENDER_DELETED / SENDER_MISSING / SENDER_NO_BOT / RELAY_UNSET /
+                                             # SEND_FAILING / None
     hint(cfg, state_dir, env)                # "Reply push via <name> to fix it." while a reply is due, or None
     line(r, h=None)                          # "Phone pushes are not reaching you: <reason>[. <hint>]", or None
     item(r)                                  # the envelope the card items, limitless_status and the packet carry
@@ -18,7 +19,13 @@ already on main:
 - delivery_audit.audit over config ``push_log``: ``send_failures`` failing (the last transport attempts of the
   window failed, delivery_audit.SEND_FAIL_RUN in a row) is SEND_FAILING.
 
-The order is REASONS: a deleted, then a missing sender wins, then SENDER_NO_BOT, then SEND_FAILING. Nothing is said when the sender is set and the last transport attempt was
+While the send-only Telegram relay is selected (config ``push_telegram_chat_id``, push_telegram_relay.selected)
+kevin-push ignores the Hermes profile, so the three profile reasons are never said: push_telegram_relay.readiness
+(the chat id's type and an lstat of the token file; the token is never opened) not SET is RELAY_UNSET instead, and
+SEND_FAILING over the same log is kept. The reply ``hint`` is None then: no profile reply moves a relay outage on.
+
+The order is REASONS: a deleted, then a missing sender wins, then SENDER_NO_BOT, then RELAY_UNSET, then
+SEND_FAILING. Nothing is said when the sender is set and the last transport attempt was
 delivered, nor when neither can be told (push_sender unknown, no push log set, unreadable, or no row): unknown
 is silent, never alarming. The words never hold a digit, the profile name, the target or a path. It never runs
 hermes or any process and never sends. Stdlib only, Python 3.9+.
@@ -42,7 +49,7 @@ import re
 from pathlib import Path
 from typing import Mapping, Optional
 
-from . import delivery_audit as _delivery, push_sender as _sender
+from . import delivery_audit as _delivery, push_sender as _sender, push_telegram_relay as _relay
 from .envelope import envelope
 
 PREFIX = "Phone pushes are not reaching you: "
@@ -50,8 +57,9 @@ SENDER_MISSING = "the sender profile is missing"
 SENDER_DELETED = "the sender profile was deleted"   # SENDER_MISSING with a tombstone (push_sender.tombstoned)
 SENDER_NO_BOT = ("the profile you named was set but could not send, so it may have no Telegram bot; reply push "
                  "via another profile")    # push_recovery.UNKNOWN_FAILED without its "pushes are failing; "
+RELAY_UNSET = "the send-only relay is not set up"   # push_telegram_relay.readiness is not SET while selected
 SEND_FAILING = _delivery.SEND_FAILING          # "the last pushes failed to send"
-REASONS = (SENDER_DELETED, SENDER_MISSING, SENDER_NO_BOT, SEND_FAILING)   # the order is the precedence
+REASONS = (SENDER_DELETED, SENDER_MISSING, SENDER_NO_BOT, RELAY_UNSET, SEND_FAILING)   # the order is the precedence
 MODALITY = _delivery.MODALITY                  # kevin-push's own log and the profile dir: measured
 NONE_KNOWN = "no push outage is known"
 REPLY_ONE = "Reply push via {} to fix it."
@@ -69,23 +77,46 @@ def _cfg(cfg) -> Mapping:
     return cfg if isinstance(cfg, Mapping) else {}
 
 
+def _relay_on(cfg: Mapping) -> bool:
+    """push_telegram_relay.selected: kevin-push sends through the relay and ignores the Hermes profile."""
+    try:
+        return _relay.selected(cfg)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _relay_words(cfg: Mapping, env) -> Optional[str]:
+    """push_telegram_relay.readiness (stat only, the token is never opened), or None when it cannot be told."""
+    try:
+        return _relay.readiness(cfg, env)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def reason(cfg: Optional[Mapping], state_dir, today: date, env: Optional[Mapping[str, str]] = None,
            tz: Optional[tzinfo] = None) -> Optional[str]:
     """SENDER_MISSING when push_sender.check is BROKEN (SENDER_DELETED when push_sender.tombstoned: Hermes moved
     it to ``profiles/.deleted/``); else SENDER_NO_BOT when push_recovery.stage over the push
     log is UNKNOWN_FAILED; else SEND_FAILING when the delivery audit of the push log over the seven local days to
-    ``today`` has ``send_failures`` failing; else None. Read-only; never raises (a broken input is unknown, and
-    unknown is None)."""
+    ``today`` has ``send_failures`` failing; else None. While the send-only relay is selected the profile is never
+    asked (kevin-push ignores it): RELAY_UNSET when push_telegram_relay.readiness is not SET, else SEND_FAILING as
+    above, else None. Read-only; never raises (a broken input is unknown, and unknown is None)."""
     cfg = _cfg(cfg)
-    try:
-        if _sender.check(cfg, env) == _sender.BROKEN:
-            return SENDER_DELETED if _sender.tombstoned(cfg, env) else SENDER_MISSING
-    except Exception:  # noqa: BLE001 - a broken input must not break the card
-        pass
+    relay = _relay_on(cfg)
+    if relay:
+        words = _relay_words(cfg, env)
+        if words is not None and words != _relay.SET:
+            return RELAY_UNSET
+    else:
+        try:
+            if _sender.check(cfg, env) == _sender.BROKEN:
+                return SENDER_DELETED if _sender.tombstoned(cfg, env) else SENDER_MISSING
+        except Exception:  # noqa: BLE001 - a broken input must not break the card
+            pass
     try:
         path = _delivery.log_path(cfg, state_dir)
         got = _delivery.read_log(path) if path is not None else None
-        if got and _no_bot(state_dir, got[0], cfg):
+        if got and not relay and _no_bot(state_dir, got[0], cfg):
             return SENDER_NO_BOT
         if got and _delivery.audit(got[0], today=today, tz=tz)["send_failures"]["failing"]:
             return SEND_FAILING
@@ -128,8 +159,11 @@ def hint(cfg: Optional[Mapping], state_dir, env: Optional[Mapping[str, str]] = N
     for a name with a digit), and a ready profile is still offered after it (OR_ONE / OR_SOME); once the owner's
     ``restore <name>`` is on file for this outage (push_recovery.restore_asked) only RESTORE_ASKED. Ready is
     push_sender.candidates' READY over the Hermes home of ``env`` (or ``hermes_home``); the current
-    sender and any name with a digit are left out. Read-only; never raises."""
+    sender and any name with a digit are left out. None while the send-only relay is selected (it ignores the
+    profile, so no ``push via`` reply fixes it). Read-only; never raises."""
     cfg = _cfg(cfg)
+    if _relay_on(cfg):
+        return None
     try:
         path = _delivery.log_path(cfg, state_dir)
         got = _delivery.read_log(path) if path is not None else None
@@ -183,12 +217,18 @@ def key(cfg: Optional[Mapping], state_dir, env: Optional[Mapping[str, str]] = No
     push log's mtime and the mtimes of the reply and mark files push_recovery reads (push-sender.json, the sender
     ingest and sender confirm marks, restore-request.json), and the mtime of the Hermes home's ``profiles`` dir
     (a profile added or removed changes ``hint``) and of its ``profiles/.deleted`` dir (a tombstone added or
-    restored changes ``reason`` and ``hint``). The card caches its line under this (and the day), so a turn opens no extra file."""
+    restored changes ``reason`` and ``hint``). While the send-only relay is selected its readiness words
+    (push_telegram_relay.readiness: the chat id's type and an lstat of the token file) stand in for the sender's,
+    tagged so a mode switch changes the key. The card caches its line under this (and the day), so a turn opens
+    no extra file."""
     cfg = _cfg(cfg)
-    try:
-        words = _sender.check(cfg, env)
-    except Exception:  # noqa: BLE001
-        words = None
+    if _relay_on(cfg):
+        words = ("relay", _relay_words(cfg, env))
+    else:
+        try:
+            words = _sender.check(cfg, env)
+        except Exception:  # noqa: BLE001
+            words = None
     try:
         path = _delivery.log_path(cfg, state_dir)
     except Exception:  # noqa: BLE001
