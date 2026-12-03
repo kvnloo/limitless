@@ -223,7 +223,8 @@ class Words(Base):
         self.write_log(FAILING_LAST)
         self.assertEqual(push_reach.SENDER_DELETED, DELETED_REASON)
         self.assertEqual(push_reach.REASONS, (push_reach.SENDER_DELETED, push_reach.SENDER_MISSING,
-                                              push_reach.SENDER_NO_BOT, push_reach.SEND_FAILING))
+                                              push_reach.SENDER_NO_BOT, push_reach.RELAY_UNSET,
+                                              push_reach.SEND_FAILING))
         self.assertEqual(self.reason(), DELETED_REASON)
         self.assertEqual(push_reach.line(self.reason()), PREFIX + DELETED_REASON)
 
