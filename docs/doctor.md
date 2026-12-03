@@ -136,6 +136,11 @@ This mirrors how `hermes send` reads a profile (NousResearch/hermes-agent: `herm
 `push_sender.check` and skips a send only when the profile does not exist, so a wrong answer here can never
 block a real send. The row is live only when `ready`; every other answer is missing.
 
+With config `push_telegram_chat_id` set, kevin-push uses the send-only Telegram relay instead and this row
+reports it: `live: set: send-only Telegram relay`, or `missing: send-only Telegram relay needs a private numeric
+chat id` / `needs an owner-only bot token file` (`~/.local/state/kevin-push/bot-token`, regular, `0600`, this
+user's; stats only, the token is never opened) ([push-telegram-relay.md](push-telegram-relay.md)).
+
 The real output of `python3 -I scripts/push_sender_readiness_example.py` (a made-up Hermes home, made-up
 profiles, a made-up token that is never printed):
 

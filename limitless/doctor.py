@@ -229,8 +229,12 @@ def push_sender_row(cfg: Mapping, env: Optional[Mapping[str, str]] = None,
     no process is started, nothing is sent and no secret value is read. Report-only: kevin-push's own preflight
     is push_sender.check. Words only: never a value, the profile name, the target or a path. Kind ``source``:
     --strict does not count it."""
-    from . import push_sender
+    from . import push_sender, push_telegram_relay
     cfg, env = cfg if isinstance(cfg, Mapping) else {}, os.environ if env is None else env
+    if push_telegram_relay.selected(cfg):
+        words = push_telegram_relay.readiness(cfg, env)
+        status = LIVE if words == push_telegram_relay.SET else MISSING
+        return _row(PUSH_SENDER_ROW, "source", status, words if status == LIVE else words[len("missing: "):])
     words = push_sender.readiness(cfg, env, hermes_home)
     if words == push_sender.MISSING and push_sender.tombstoned(cfg, env, hermes_home):
         words = push_sender.DELETED     # Hermes deleted it (profiles/.deleted/<name>): restoring it is the fix
