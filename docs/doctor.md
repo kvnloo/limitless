@@ -49,7 +49,8 @@ dir is `LIMITLESS_STATE`, else `"state"` there).
 | `job sender confirmation`, after the FIT import row | job | config `sender_confirm` is `dry_run` or `write`; the confirmation's own delivery result in kevin-push's log (config `push_log`), else its mark `sender-confirm.json`: "the new sender reached you" (with when, in words), "waits" (Sleep mode held it), "waiting" (the next pass sends it: `limitless-jobs --ingest --confirm` or `--send` sends it), "not proven" (dropped) or "no sender change to confirm", then the mode; never the profile name | | the confirmation's send failed: "the new sender did not reach you" | `sender_confirm` is `off` (the default) ([sender-confirm.md](sender-confirm.md)) |
 | `job voice MIQ`, after the sender confirmation row | job | config `voice_miq` is `dry_run` or `write` and config `voice_miq_sessions` names a dir that exists; the reason says the mode and when the last spoken MIQ answer was captured (`voice-miq.json`) | | on, but `voice_miq_sessions` is unset or the dir does not exist | `voice_miq` is `off` (the default) ([voice-miq.md](voice-miq.md)) |
 | `job outage recap`, after the voice MIQ row | job | config `outage_recap` is `dry_run` or `write` and config `push_log` is set; the reason is "outage recap: waiting" (pushes are still failing, or they came back and the next pass sends the recap), "told" (with when, in words) or "nothing to recap", then the mode | | on, but `push_log` is unset | `outage_recap` is `off` (the default) ([outage-recap.md](outage-recap.md)) |
-| `export context packet`, after the outage recap row | export | config `context_packet_path` is set and the packet there was written (`limitless-context-packet --write`) within `STALE_H` by its own `generated_at` | set but not written yet; older than `STALE_H`; or the file is not a `limitless.context/1` packet | | `context_packet_path` is unset (the default) ([context-packet.md](context-packet.md)) |
+| `Sleep mode source`, after the outage recap row | source | the last `sleepmode.jsonl` row was written by the phone's push (`push`, `bin/limitless-sleep-ingest`) or by `limitless-sync` (`poller`) | | no readable Sleep mode row (`unknown`) | ([night-autonomy.md](night-autonomy.md)) |
+| `export context packet`, after the Sleep mode source row | export | config `context_packet_path` is set and the packet there was written (`limitless-context-packet --write`) within `STALE_H` by its own `generated_at` | set but not written yet; older than `STALE_H`; or the file is not a `limitless.context/1` packet | | `context_packet_path` is unset (the default) ([context-packet.md](context-packet.md)) |
 | `export Open Wearables`, before the NOOP job | export | config `open_wearables_export` is `dry_run` or `write` and the last `limitless-ow-export` run read the server within `STALE_H` (`open-wearables.json`) | on but it has not run yet; its last good run is older; or `failing:` its last run could not read the server or write the sleep file (the plain reason) | | `open_wearables_export` is `off` (the default) ([open-wearables.md](open-wearables.md)) |
 | `job NOOP export`, last | job | config `noop_export` is `dry_run` or `write` and the export ran after the newest sync that copied the NOOP database, and exported (`noop-export.json`) | a sync copied the NOOP database and it has not run after it yet; no sync has copied it yet; or its last run found nothing to export (the plain reason) or could not write a file | | `noop_export` is `off` (the default) ([noop-export.md](noop-export.md)) |
 
@@ -407,6 +408,8 @@ tool limitless_outages: live: answers from direct evidence
 tool limitless_presleep_hr: off: no pre-sleep heart-rate file: set "presleep_hr_file" in config.json
 tool limitless_breathing: off: no breathing link set (config wind_down_breathing_link)
 tool limitless_quiet: stale: answers, but its evidence is stale or of unknown age
+tool limitless_autonomy: live: answers from direct evidence
+tool limitless_night_queue: live: answers from direct evidence
 tool limitless_blocks: missing: focus blocks unknown: no readable ActivityWatch DB (aw_db)
 tool limitless_flow_metrics: missing: flow metrics unknown: no readable ActivityWatch DB (aw_db)
 tool limitless_flow_ledger: off: flow ledger unknown: no work apps set (flow_work_apps)
@@ -441,6 +444,7 @@ job FIT import: off: the FIT import is off (config fit_ingest)
 job sender confirmation: off: sender confirmation: off (config sender_confirm)
 job voice MIQ: off: the voice MIQ is off (config voice_miq)
 job outage recap: off: outage recap: off (config outage_recap)
+Sleep mode source: live: poller
 export context packet: off: the context packet is not written (config context_packet_path)
 sleep coverage: off: no wearable sleep file: set "sleep_file" in config.json
 export Open Wearables: off: the Open Wearables export is off (config open_wearables_export)

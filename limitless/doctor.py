@@ -403,6 +403,20 @@ def sleep_mode_row(cfg: Mapping, now: float, env: Optional[Mapping[str, str]] = 
     return _row(SLEEP_MODE_ROW, "source", LIVE, f"on since {age_words(age_h)}{tail}")
 
 
+SLEEP_SOURCE_ROW = "Sleep mode source"
+
+
+def sleep_source_row(cfg: Mapping, env: Optional[Mapping[str, str]] = None) -> dict:
+    """Who wrote the last Sleep mode row: "push" (the phone's webhook, bin/limitless-sleep-ingest), "poller"
+    (limitless-sync) or "unknown" (missing: no readable row). Words only. Kind ``source``. Read-only."""
+    from . import autonomy, sleepmode
+    env = os.environ if env is None else env
+    src = autonomy.source(sleepmode.read(sleepmode.path(state_path(cfg, env), env)))
+    if src == autonomy.UNKNOWN:
+        return _row(SLEEP_SOURCE_ROW, "source", MISSING, "unknown: no readable Sleep mode row")
+    return _row(SLEEP_SOURCE_ROW, "source", LIVE, src)
+
+
 GLIDE_SOURCE_ROW = "glide source"
 GLIDE_HINT = "set glide_attention to Glide's <profile>/glide/attention.json"
 
@@ -1342,8 +1356,8 @@ def report(cfg: Mapping, now: float) -> list:
     (desktop_aw_row), then the feed reflex (feed_reflex_row), then where the app lists
     come from (apps_row), then the app-lists ask (apps_ask_row), then the apps ingest job's (apps_ingest_row),
     then the ranked ledger's (ranked_ledger_row), then the ranked ingest job's (ranked_ingest_row), then the sender
-    ingest job's (sender_ingest_row), then the FIT import's (fit_import_row), then the sender confirmation's (sender_confirm_row), then the voice MIQ's row (voice_miq_row), then the outage recap job's (outage_recap_row) just before the context
-    packet's, and the sleep coverage audit
+    ingest job's (sender_ingest_row), then the FIT import's (fit_import_row), then the sender confirmation's (sender_confirm_row), then the voice MIQ's row (voice_miq_row), then the outage recap job's (outage_recap_row), then who wrote the last Sleep mode row
+    (sleep_source_row) just before the context packet's, and the sleep coverage audit
     (sleep_coverage_row) right after the context packet's, just before the two wearable export rows that write
     the sleep file.
 
@@ -1365,7 +1379,8 @@ def report(cfg: Mapping, now: float) -> list:
     rows += [noop_mcp_row(cfg), cron_window_provider_row(cfg, now), host_scripts_row(cfg), host_jobs_row(cfg)]
     rows += [desktop_aw_row(cfg, now), feed_reflex_row(cfg, now), apps_row(cfg), apps_ask_row(cfg, now),
              apps_ingest_row(reader, cfg, now), ranked_ledger_row(cfg), ranked_ingest_row(reader, cfg, now),
-             sender_ingest_row(reader, cfg, now), fit_import_row(reader, cfg, now), sender_confirm_row(reader, cfg, now), voice_miq_row(reader, cfg, now), outage_recap_row(reader, cfg, now)]
+             sender_ingest_row(reader, cfg, now), fit_import_row(reader, cfg, now), sender_confirm_row(reader, cfg, now), voice_miq_row(reader, cfg, now), outage_recap_row(reader, cfg, now),
+             sleep_source_row(cfg)]
     rows += [context_packet_row(cfg, now), sleep_coverage_row(reader, now), open_wearables_row(reader, cfg, now),
              noop_export_row(reader, cfg, now)]
     return [dict(r, reason=words(r["reason"])) for r in rows]
