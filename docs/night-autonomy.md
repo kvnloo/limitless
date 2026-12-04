@@ -2,7 +2,7 @@
 
 When the owner turns on phone Sleep mode, every profile that loads limitless treats the owner as asleep:
 agents decide reversible steps themselves, park material asks for the wake brief and work the night queue top
-down. One "Night run" card for tek carries that queue. The owner steers it by telling tek what to focus on.
+down. One "Night run" card for worker-a carries that queue. The owner steers it by telling worker-a what to focus on.
 
 | Piece | What it does |
 | --- | --- |
@@ -14,7 +14,7 @@ down. One "Night run" card for tek carries that queue. The owner steers it by te
 
 ## The push
 
-The phone's door is a Hermes webhook route on the tek profile whose script pipes the POST body into
+The phone's door is a Hermes webhook route on the worker-a profile whose script pipes the POST body into
 `bin/limitless-sleep-ingest --write`. Deploying that route is a separate host step; nothing here restarts a
 gateway, installs a LaunchAgent or adds a Hermes shell hook.
 
@@ -76,13 +76,13 @@ On a Sleep on that leaves the owner autonomous, `--write` runs, with `HERMES_KAN
 inherits its board fence):
 
 ```
-hermes kanban create --assignee tek --body <rules + queue> --idempotency-key night:<activation start> \
+hermes kanban create --assignee worker-a --body <rules + queue> --idempotency-key night:<activation start> \
   --goal --created-by limitless-sleep-ingest --json "Night run: work the queue"
 ```
 
 - One card per activation. The key is also recorded in `night-queue.json`, so a second on-row in the same
   activation (the poller catching up, the phone firing twice) creates nothing; the kanban key is the backstop.
-- The body lists the queue top first, or the priorities fallback. tek routes each item through
+- The body lists the queue top first, or the priorities fallback. worker-a routes each item through
   `policy/bot-routing.yaml` within `routing.json` caps; the plugin does not route.
 - A failed create is reported on stderr; the next on push retries under the same key.
 - Sleep off creates nothing and stops nothing.
