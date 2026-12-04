@@ -394,7 +394,7 @@ class Wiring(unittest.TestCase):
         self.assertEqual(len(self.ctx.hooks["pre_llm_call"]), 2)
         hook = self.ctx.hooks["pre_llm_call"][1]
         env = {"LIMITLESS_STATE": str(FIX), "LIMITLESS_OWNER_DBS": str(owner_db(Path(self.tmp.name) / "o.db"))}
-        kw = dict(session_id="s", user_message="hi", conversation_history=[], is_first_turn=True, model="m",
+        kw = dict(session_id="s", user_message="how did I sleep", conversation_history=[], is_first_turn=True, model="m",
                   platform="cli", sender_id="u")
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(time, "time", return_value=NOW):
             first, second = hook(**kw), hook(**kw)
@@ -405,9 +405,27 @@ class Wiring(unittest.TestCase):
         hook = self.ctx.hooks["pre_llm_call"][0]
         with mock.patch.dict(os.environ, {"LIMITLESS_STATE": str(FIX)}, clear=True), \
                 mock.patch.object(time, "time", return_value=NOW):
-            out = hook(session_id="s", user_message="hi", conversation_history=[], is_first_turn=True,
+            out = hook(session_id="s", user_message="how did I sleep", conversation_history=[], is_first_turn=True,
                        model="m", platform="cli", sender_id="u")
         self.assertIn("readiness low (imported)", out["context"])
+
+    def test_unrelated_turn_injects_zero_bytes(self):
+        """Re-enable gate: a turn that is not about sleep/energy/focus/habits gets nothing from either hook."""
+        env = {"LIMITLESS_STATE": str(FIX), "LIMITLESS_OWNER_DBS": str(owner_db(Path(self.tmp.name) / "o.db"))}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(time, "time", return_value=NOW):
+            for hook in self.ctx.hooks["pre_llm_call"]:
+                for msg in ("fix the failing CI job", "open the window", "what is the weather", "", None):
+                    out = hook(session_id="s", user_message=msg, conversation_history=[], is_first_turn=True,
+                               model="m", platform="cli", sender_id="u")
+                    self.assertIsNone(out, msg)
+
+    def test_hook_scope_config_always_restores_every_turn_injection(self):
+        from limitless import hook_scope
+        calls = []
+        hook = hook_scope.scoped(lambda **kw: calls.append(kw) or {"context": "x"}, {"hook_scope": "always"})
+        self.assertEqual(hook(user_message="fix CI"), {"context": "x"})
+        off = hook_scope.scoped(lambda **kw: {"context": "x"}, {"hook_scope": "off"})
+        self.assertIsNone(off(user_message="how did I sleep"))
 
 
 if __name__ == "__main__":

@@ -27,7 +27,7 @@ from typing import Callable
 
 from . import (bedtime, capture, card, card_view, catchup, coach_skill, explain_back, focus_safe, jobs,
                jobs_runner, missed_brief,
-               labeler, modes, prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
+               hook_scope, labeler, modes, prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
                tools, window_provider)
 from .envelope import missing
 from .prediction import LAG_DAYS as _PREDICTION_LAGS
@@ -710,10 +710,12 @@ def register(ctx) -> None:
     # config tool_only (off by default) skips both pre_llm_call hooks: no context injection, tools only
     # (tool_only.py; the sandboxed health profile, docs/health-network-identity.md section 4)
     if not tool_only.active():
-        ctx.register_hook("pre_llm_call", card.make_pre_llm_call(
-            clock=lambda: time.time(), today=lambda: date.fromtimestamp(time.time()), bands=_bands()))
-        # after an absence over catchup_after_h, the first turn also gets a short catch-up (once per absence)
-        ctx.register_hook("pre_llm_call", catchup.make_pre_llm_call(clock=lambda: time.time()))
+        # both hooks are domain-scoped (hook_scope.py): a turn that is not about sleep / energy / focus / habits gets
+        # 0 bytes; the limitless_* tools are the pull path. Config hook_scope "always" restores every-turn injection.
+        ctx.register_hook("pre_llm_call", hook_scope.scoped(card.make_pre_llm_call(
+            clock=lambda: time.time(), today=lambda: date.fromtimestamp(time.time()), bands=_bands())))
+        # after an absence over catchup_after_h, the next domain turn also gets a short catch-up (once per absence)
+        ctx.register_hook("pre_llm_call", hook_scope.scoped(catchup.make_pre_llm_call(clock=lambda: time.time())))
     # bedtime capture (off unless config bedtime_capture is "on"): an admitted message in an asleep or
     # wind_down window is saved for tomorrow and acknowledged; any error lets it through to the agent
     ctx.register_hook("post_gateway_admission", bedtime.make_post_gateway_admission(clock=lambda: time.time()))
