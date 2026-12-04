@@ -266,7 +266,8 @@ class Wiring(unittest.TestCase):
         return json.loads(out)
 
     def test_the_six_tools_and_the_hook(self):
-        self.assertEqual(sorted(self.ctx.tools), TOOLS)
+        # limitless_health_run (health_shelf) answers with the shelf's words, not the data envelope: test_health_shelf
+        self.assertEqual(sorted(self.ctx.tools), sorted(TOOLS + ["limitless_health_run"]))
         self.assertEqual(sorted(self.ctx.hooks), ["post_gateway_admission", "pre_llm_call", "pre_tool_call",
                                                   "transform_tool_result"])
 

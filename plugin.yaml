@@ -32,6 +32,7 @@ provides_tools:
   - limitless_feed_reflex
   - limitless_app_candidates
   - limitless_ideas
+  - limitless_health_run
   - limitless_delivery
   - limitless_missed_brief
   - limitless_uptime
