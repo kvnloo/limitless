@@ -200,7 +200,10 @@ def _palace(args, now):
 
 
 def _propose(args, now):
-    return tools.propose(_reader(), now, date.fromtimestamp(now), _bands(), offer_compensation=True)
+    meal_requested = args.get('meal_requested') is True
+    return tools.propose(_reader(), now, date.fromtimestamp(now), _bands(),
+                         offer_compensation=not meal_requested and args.get('dry_run') is not True,
+                         meal_requested=meal_requested)
 
 
 def _priorities(args, now):
@@ -641,7 +644,9 @@ never trigger a rule; no rule uses a clock time. The value is {action, because, 
 names used), note}, digit-free; modality derived, evidence_tier the weakest of the labels used. It only \
 suggests: the agent must ask the person before doing anything. A compensation note is offered once per \
 priority per week; read that note once without adding amounts or inferring causation. Nothing is sent, \
-scheduled or started."), _propose, "🪶"),
+scheduled or started. When the person explicitly asks for a meal, meal_requested can opt into one meal \
+label between focus blocks after the priority gate. dry_run prevents recording a compensation note.",
+        {"meal_requested": {"type": "boolean"}, "dry_run": {"type": "boolean"}}), _propose, "🪶"),
     "limitless_schedule": (_schema(
         "limitless_schedule",
         "Every recurring Limitless job (wake brief, back from nap, the bedtime question, the habit check-in, \

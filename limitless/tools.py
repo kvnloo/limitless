@@ -1270,14 +1270,34 @@ _HABIT_PRIORITIES = {
 
 def propose(reader: StateReader, now: float, today: date, bands: Optional[Mapping] = None,
             env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None,
-            *, offer_compensation: bool = False) -> dict:
+            *, offer_compensation: bool = False, meal_requested: bool = False) -> dict:
     """Build a proposal. Explicit chat calls can claim one compensation note; nothing is sent or started."""
     state, tiers = propose_state(reader, now, today, bands, env, home)
+    if meal_requested is True:
+        essential = ('asleep', 'quiet', 'focus_block', 'window')
+        if all(tiers[k] in ('direct', 'indirect') for k in essential):
+            state = dict(state, meal_requested=True)
+            tiers['meal_requested'] = 'direct'
     report, ctx = _priority_snapshot(reader, now, today, env, home)
     habit = (reader.habit() or {}).get('habit')
     match = _habit_catalogue.find(habit)
     layer = _HABIT_PRIORITIES.get(match['id']) if match else None
     result = _propose.propose(state, report, layer)
+    if result['rule_id'] == 'meal-request':
+        from . import meal_pick
+
+        sleep = meal_pick.sleep_label(reader, now)
+        lazy, why = meal_pick.lazy_default(state['window'], sleep['value'])
+        ranked = meal_pick.rank(meal_pick.load(), lazy=lazy, health=meal_pick.DEFAULT_HEALTH,
+                                comfort=meal_pick.DEFAULT_COMFORT)
+        if ranked:
+            result['meal'] = 'Meal: ' + ranked[0][0]['name']
+            result['because'] += '; ' + why
+            if why == 'short sleep label':
+                result['evidence'].append('sleep')
+                tiers['sleep'] = sleep['evidence_tier'] or 'none'
+        else:
+            result = _propose.propose(dict(state, meal_requested=False), report, layer)
     root = report['bottleneck']
     tiers['priorities'] = ('indirect' if root and root['evidence_tier'] != 'none' else 'none')
     if offer_compensation and result['rule_id'] == 'priority-hold':
