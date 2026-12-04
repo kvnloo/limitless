@@ -419,6 +419,44 @@ class Wiring(unittest.TestCase):
                                model="m", platform="cli", sender_id="u")
                     self.assertIsNone(out, msg)
 
+    def _bytes(self, msg, platform="cli"):
+        """Total bytes both registered hooks inject for one turn (the Phase 4 byte probe)."""
+        self._n = getattr(self, "_n", 0) + 1  # a fresh owner db per probe: the catch-up fires once per session
+        env = {"LIMITLESS_STATE": str(FIX), "LIMITLESS_OWNER_DBS": str(owner_db(Path(self.tmp.name) / f"p{self._n}.db"))}
+        n = 0
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(time, "time", return_value=NOW):
+            for hook in self.ctx.hooks["pre_llm_call"]:
+                out = hook(session_id="s-" + platform, user_message=msg, conversation_history=[], is_first_turn=True,
+                           model="m", platform=platform, sender_id="u")
+                n += len(out["context"].encode()) if out else 0
+        return n
+
+    def test_long_work_prompt_with_domain_words_injects_zero_bytes(self):
+        """Replay of the tek cron leak (09:03:53, 225 B): a long skill/work prompt that says health, focus, energy,
+        stress, habits, recovery, workout and even sleep is not Kevin asking about himself."""
+        work = ('[IMPORTANT: The user has invoked the "upstream-contribution" skill, indicating they want you to '
+                "follow its instructions.]\n" + "Check the health endpoint, focus on the failing job, keep energy on "
+                "the recovery path, reduce stress on CI, good habits: run the workout fixture, time.sleep(1). " * 40)
+        self.assertGreater(len(work), 2048)
+        for platform in ("cron", "cli", "telegram", "subagent"):
+            self.assertEqual(self._bytes(work, platform), 0, platform)
+
+    def test_short_generic_work_turn_with_domain_word_injects_zero_bytes(self):
+        """A short turn is still work unless it is about the user: no first-person reference, no card."""
+        for msg in ("fix the health check", "focus on the failing test", "add a sleep between retries",
+                    "check the recovery path", "reduce stress on the db", "the energy dashboard is broken"):
+            self.assertEqual(self._bytes(msg), 0, msg)
+
+    def test_scheduled_and_delegated_turns_inject_zero_bytes(self):
+        for platform in ("cron", "subagent"):
+            self.assertEqual(self._bytes("how did I sleep", platform), 0, platform)
+
+    def test_own_wellbeing_questions_still_get_the_card(self):
+        for msg in ("how did I sleep", "am I tired today?", "my focus is shot", "how's my energy",
+                    "did I keep my habits", "should I work out, how is my recovery", "limitless status"):
+            self.assertGreater(self._bytes(msg), 0, msg)
+        self.assertGreater(self._bytes("how did I sleep", "telegram"), 0)
+
     def test_hook_scope_config_always_restores_every_turn_injection(self):
         from limitless import hook_scope
         calls = []
