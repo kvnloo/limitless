@@ -42,6 +42,7 @@ provides_tools:
   - limitless_propose
   - limitless_priorities
   - limitless_palace
+  - limitless_workout
   - limitless_schedule
   - limitless_card_view
   - limitless_focus_safe

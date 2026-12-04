@@ -54,6 +54,7 @@ Every coaching turn runs these four steps in order, and stops wherever the perso
 | Which way is body fat trending? | limitless_body |
 | How many rides this week? | limitless_rides |
 | Did I review Anki this week? | limitless_anki |
+| What did my last analysed lift show? | limitless_workout |
 | Am I in a long focus block now? | limitless_blocks |
 | How broken up was my work this week? | limitless_flow_metrics |
 | What did yesterday's deep work look like? | limitless_flow_ledger |

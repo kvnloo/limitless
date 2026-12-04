@@ -24,7 +24,7 @@ NOW = 1894708800.0  # fixture clock
 TOOLS = ["limitless_anki", "limitless_app_candidates", "limitless_autonomy", "limitless_blocks", "limitless_body", "limitless_breathing", "limitless_capture", "limitless_card_view", "limitless_catchup", "limitless_delivery", "limitless_experiment", "limitless_explain_back", "limitless_feed_reflex", "limitless_flow_ledger", "limitless_flow_metrics", "limitless_focus_safe",
          "limitless_habit", "limitless_habit_next", "limitless_ideas", "limitless_loop", "limitless_missed_brief", "limitless_naps", "limitless_night_queue", "limitless_outages", "limitless_overnight",
          "limitless_palace", "limitless_phase",          "limitless_presleep_hr", "limitless_priorities", "limitless_propose", "limitless_quiet", "limitless_result_tier", "limitless_rides", "limitless_schedule", "limitless_scorecard", "limitless_skill_tree", "limitless_sleep", "limitless_sleep_coverage", "limitless_sleep_debt", "limitless_state",
-         "limitless_status", "limitless_uptime", "limitless_window"]
+         "limitless_status", "limitless_uptime", "limitless_window", "limitless_workout"]
 FIELDS = {"value", "modality", "age_h", "evidence_tier"}
 
 
@@ -126,6 +126,19 @@ def feed_reflex_config(st: Path) -> Path:
             spans=[(u + 2, u + 300, "feedapp" if i < 4 else "notes") for i, u in enumerate(unlocks)])
     cfg = st / "reflex-config.json"
     cfg.write_text(json.dumps({"aw_db": "aw-reflex.db", "feed_apps": ["feedapp"]}))
+    return cfg
+
+
+def workout_config(st: Path) -> Path:
+    """A synthetic Form Coach DB in ``st`` with one analysed generic set, and a config naming it."""
+    db = st / "formcoach.db"
+    with sqlite3.connect(str(db)) as con:
+        con.execute("CREATE TABLE IF NOT EXISTS sessions (id text primary key, created_utc text, status text, "
+                    "exercise text, spec_id text, summary_json text)")
+        con.execute("INSERT OR REPLACE INTO sessions VALUES ('s', '2030-01-15T10:00:00Z', 'done', 'Triceps Pushdown', "
+                    "'generic', '{\"generic\": true}')")
+    cfg = st / "workout_config.json"
+    cfg.write_text(json.dumps({"formcoach_db": str(db)}))
     return cfg
 
 
@@ -283,6 +296,8 @@ class Wiring(unittest.TestCase):
                 env = {"LIMITLESS_STATE": str(st), "LIMITLESS_CONFIG": str(overnight_config(st))}
             if name == "limitless_rides":   # synthetic rides, two in the last seven days
                 env = {"LIMITLESS_STATE": str(st), "LIMITLESS_CONFIG": str(rides_config(st))}
+            if name == "limitless_workout":   # a synthetic Form Coach DB with one analysed set
+                env = {"LIMITLESS_STATE": str(st), "LIMITLESS_CONFIG": str(workout_config(st))}
             if name == "limitless_anki":   # a synthetic collection with one review before NOW
                 env = {"LIMITLESS_STATE": str(st), "LIMITLESS_ANKI": str(anki_collection(st))}
             if name == "limitless_sleep":   # one synthetic wearable night before NOW

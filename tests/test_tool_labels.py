@@ -84,7 +84,7 @@ class Handlers(unittest.TestCase):
                         "limitless_focus_safe", "limitless_skill_tree", "limitless_breathing",
                         "limitless_palace", "limitless_outages", "limitless_result_tier",
                         "limitless_delivery", "limitless_uptime", "limitless_missed_brief",
-                        "limitless_sleep_coverage"):  # own T1 words; the
+                        "limitless_sleep_coverage", "limitless_workout"):  # own T1 words; the
                 continue                     # fixture has no body_file, work queue, rides, sleep or AW data;
                                              # quiet: on, off, ...; anki: no collection;
                                              # propose: its action words; loop: no week decided;
@@ -100,6 +100,7 @@ class Handlers(unittest.TestCase):
                                              # focus_safe: focus guard off, ... (test_focus_safe_tool)
                                              # skill_tree: Foundation open, ... (test_skill_tree_tool)
                                              # breathing: breathing link off, ... (test_breathing_tool)
+                                             # workout: no formcoach_db in the fixture (test_workout_tool)
                                              # palace: off, fits now, not now: ... (test_palace_tool)
                                              # outages: not recording: ..., off (test_outage_tool)
                                              # result_tier: result filter off, ... (test_result_tier_tool)

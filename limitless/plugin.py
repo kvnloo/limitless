@@ -199,6 +199,12 @@ def _palace(args, now):
     return tools.palace(card.palace_offer(reader, now, win, os.environ, anki))
 
 
+def _workout(args, now):
+    from . import labeler, workout
+    items, _ = card._metric_items(_reader(), now, False, labeler.label)
+    return workout.tool(card._config(os.environ), (items.get("readiness") or {}).get("value"))
+
+
 def _propose(args, now):
     return tools.propose(_reader(), now, date.fromtimestamp(now), _bands(), offer_compensation=True)
 
@@ -623,6 +629,14 @@ card's offer, a short walk in the person's own memory-palace app with their link
 words. Modality derived. The plugin only offers the link: it never runs the walk, counts walks or keeps a score \
 or streak, and has no push or job of its own. Offer it only when it says fits now, at most once, and ask first. \
 Read-only; nothing is written, marked or sent."), _palace, "🏛️"),
+    "limitless_workout": (_schema(
+        "limitless_workout",
+        "The last analysed workout set from Form Coach (config formcoach_db; unset is off), in words: line names "
+        "the exercise and its fault labels, or no faults flagged; an exercise without form rules says reps and tempo "
+        "only. load is an offer from the readiness label: low offers a lighter load, moderate or high keeps the "
+        "planned load, unknown says nothing. No number, amount or percentage; no medical, supplement or dose advice. "
+        "Modality derived. Offer it only when the person talks about training, once, and ask first. Read-only; "
+        "nothing is written, scheduled or sent."), _workout, "🏋️"),
     "limitless_priorities": (_schema(
         "limitless_priorities",
         "The first outcome to work on, in words. Sleep always comes first when short or unmeasured. "

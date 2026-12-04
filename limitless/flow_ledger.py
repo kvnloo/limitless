@@ -2,6 +2,7 @@
 
     got = ledger(rows, work_apps, feed_apps, items, day, now, tz=None, gap_s=..., break_after_s=...)
     # {day, blocks: [{start, end, long, leak, apps}] | None, long_blocks, leaks, landed, why}
+    # read_for adds workouts: Form Coach sets analysed that day (count, formcoach_db), None when not set
     word = label(got)        # "two long blocks, one with a feed leak; three items landed"
 
 Wraps what is already there, re-deriving nothing:
@@ -136,6 +137,13 @@ def _landed_words(n: Optional[int]) -> str:
     return f"{number_word(n)} {'item' if n == 1 else 'items'} landed"
 
 
+def _workout_words(n: Optional[int]) -> str:
+    """Form Coach sets analysed that day, a count only; nothing when none or unknown (a rest day is not a gap)."""
+    if not n or n < 0:
+        return ""
+    return f"{number_word(n)} workout {'set' if n == 1 else 'sets'} analysed"
+
+
 def label(got: Optional[dict]) -> str:
     """The ledger in words: "two long blocks, one with a feed leak; three items landed", "no long blocks",
     or "unknown: <why>". The landed part only when the work queue is known. Pure, digit-free."""
@@ -146,7 +154,7 @@ def label(got: Optional[dict]) -> str:
     n = got.get("long_blocks") or 0
     words = NO_LONG if n <= 0 else (f"{number_word(n)} long {'block' if n == 1 else 'blocks'}, "
                                     f"{_leak_words(n, got.get('leaks'))}")
-    tail = _landed_words(got.get("landed"))
+    tail = "; ".join(x for x in (_landed_words(got.get("landed")), _workout_words(got.get("workouts"))) if x)
     return f"{words}; {tail}" if tail else words
 
 
@@ -173,4 +181,14 @@ def read_for(reader, day: date, now: float, env: Optional[Mapping[str, str]] = N
         got["why"] = why
     day_rows = _clip(rows, lo, hi) if got["blocks"] is not None else []
     got["rows_end"] = max((r["end"] for r in day_rows), default=None)
+    got["workouts"] = _workouts(env, lo, hi)
     return got
+
+
+def _workouts(env: Optional[Mapping[str, str]], lo: float, hi: float) -> Optional[int]:
+    """Form Coach sets analysed in the day (config ``formcoach_db``; unset or unreadable is None, never zero)."""
+    from . import card, workout
+    path = card._config(env).get("formcoach_db")
+    if not isinstance(path, str) or not path:
+        return None
+    return workout.count_between(Path(path).expanduser(), lo, hi)

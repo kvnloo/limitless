@@ -105,6 +105,35 @@ class Unknown(unittest.TestCase):
             self.assertEqual(re.findall(r"\d", why), [])
 
 
+class Workouts(unittest.TestCase):
+    """Form Coach sets analysed that day ride the ledger as a count in words; unset is silent, never zero."""
+
+    def test_label_names_the_count_in_words_only(self):
+        got = dict(ledger(long_block(DS + 9 * 3600)), workouts=2)
+        self.assertEqual(flow_ledger.label(got), "one long block, no feed leak; two workout sets analysed")
+        self.assertEqual(re.findall(r"\d", flow_ledger.label(got)), [])
+
+    def test_none_or_zero_adds_nothing(self):
+        base = flow_ledger.label(ledger(long_block(DS + 9 * 3600)))
+        for w in (None, 0):
+            self.assertEqual(flow_ledger.label(dict(ledger(long_block(DS + 9 * 3600)), workouts=w)), base)
+
+    def test_count_between_reads_the_form_coach_db_read_only(self):
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from limitless import workout
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "formcoach.db"
+            with sqlite3.connect(p) as c:
+                c.execute("create table sessions (id text, created_utc text, status text)")
+                c.executemany("insert into sessions values (?,?,?)", [
+                    ("a", "2033-05-17T10:00:00+00:00", "done"), ("b", "2033-05-17T23:59:00Z", "done"),
+                    ("c", "2033-05-17T11:00:00Z", "failed"), ("d", "2033-05-18T00:00:00Z", "done")])
+            self.assertEqual(workout.count_between(p, DS, DE), 2)
+            self.assertIsNone(workout.count_between(Path(d) / "missing.db", DS, DE))
+
+
 class NoScore(unittest.TestCase):
     def test_no_score_rank_or_target_key(self):
         got = ledger(long_block(DS + 9 * 3600), its=items(("done", DS + 1)))
