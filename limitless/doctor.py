@@ -1233,7 +1233,12 @@ def classify(name: str, env, needs_args: bool = False) -> tuple:
 def tool_row(name: str, now: float) -> dict:
     """Call the tool's plugin function with {} as its handler does (tools.labeled, then tier_audit.audit_result)
     at ``now``, with the audit log held (tier_audit.held: nothing appended), and read its envelope."""
-    from . import plugin
+    from . import health_shelf, plugin
+    if name == health_shelf.TOOL:   # registered by health_shelf, not TOOLS; the doctor never calls NOOP
+        ready = [p.id for p in health_shelf.packages(health_shelf._hermes_home() / "plugins", health_shelf._enabled())]
+        return _row(f"tool {name}", "tool", LIVE if ready else OFF,
+                    f"ready: {', '.join(ready)}; runs only through a NOOP grant" if ready else
+                    "no health package is installed and enabled")
     entry = plugin.TOOLS.get(name)
     if entry is None:
         return _row(f"tool {name}", "tool", MISSING, "listed in plugin.yaml but not registered")

@@ -22,8 +22,8 @@ def tracked():
     return [ROOT / p for p in out if p != "tests/test_public_hygiene.py"]
 
 
-# Build/deploy config by exact file name; any other .json outside fixtures counts as data.
-CONFIG_JSON = {"package.json", "vercel.json"}
+# Build/deploy config and health-package manifests by exact file name; any other .json outside fixtures is data.
+CONFIG_JSON = {"package.json", "vercel.json", "plugin.json", "health.json", "recipe.json"}
 
 
 def is_data_file(rel):
@@ -47,7 +47,8 @@ class PublicHygiene(unittest.TestCase):
         self.assertEqual(hits, [], "\n".join(hits))
 
     def test_build_config_json_is_not_data(self):
-        for rel in ("site/package.json", "site/vercel.json", "package.json"):
+        for rel in ("site/package.json", "site/vercel.json", "package.json",
+                    "examples/health/sleep-regularity/health.json", "examples/health/sleep-regularity/recipe.json"):
             self.assertFalse(is_data_file(Path(rel)), rel)
 
     def test_other_json_outside_fixtures_is_data(self):
