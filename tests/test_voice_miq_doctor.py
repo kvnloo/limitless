@@ -61,7 +61,7 @@ class Row(unittest.TestCase):
         names = [r["name"] for r in rows]
         self.assertEqual(names.count(doctor.VOICE_MIQ_ROW), 1)
         at = names.index(doctor.VOICE_MIQ_ROW)   # then the outage recap job's row, then the context packet's
-        self.assertEqual(names[at + 1:at + 3], [doctor.OUTAGE_RECAP_ROW, doctor.PACKET_ROW])
+        self.assertEqual(names[at + 1:at + 4], [doctor.OUTAGE_RECAP_ROW, doctor.SLEEP_SOURCE_ROW, doctor.PACKET_ROW])
         self.assertNotIn("job", doctor.STRICT_KINDS)
 
 

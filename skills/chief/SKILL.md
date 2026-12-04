@@ -49,6 +49,9 @@ Call `limitless_window` before you expect an answer, and let the plan decide; ne
 - Muted: when `limitless_quiet` says pushes are muted, nothing new goes out; asks keep waiting.
 - Urgent is for something that cannot wait for the next peak (a real deadline or something breaking), never
   to skip the queue because an answer would be handy now.
+- Asleep and autonomous: while `limitless_autonomy` says autonomous, decide reversible steps yourself, park
+  material asks for the wake brief and never approve them. When he says what to focus on tonight, add his
+  words verbatim with `limitless_night_queue` add and `confirm: true`; his words are the yes.
 
 ## Status board: one, in words
 
@@ -69,6 +72,7 @@ Use counts as words (one, a few, many), never raw numbers, ids or names of priva
 | Is now a peak, a trough or unknown? Is a decision ready or waiting? | limitless_window |
 | Is he in a long focus block now? | limitless_blocks |
 | Are pushes muted right now? | limitless_quiet |
+| Is he asleep, so we work autonomously? | limitless_autonomy |
 | What landed in yesterday's focus blocks? | limitless_flow_ledger |
 | What ran overnight, what is done and what failed? | limitless_overnight |
 

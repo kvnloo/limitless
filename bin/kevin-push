@@ -126,11 +126,17 @@ def split_once(args):
 
 
 def asleep():
-    """Phone Sleep mode, polled every 2 min by limitless-sync. Fails open (stale poll = awake)."""
+    """Phone Sleep mode, polled every 2 min by limitless-sync or pushed by the phone (bin/limitless-sleep-ingest).
+    Fails open (stale poll = awake); a pushed last row is fresh until the next row or NIGHT_H (sleepmode.push_fresh)."""
+    from limitless import sleepmode
     try:
         poll = json.loads(SLEEPMODE.with_name("sleepmode-poll.json").read_text())
-        if not poll.get("ok") or time.time() - datetime.fromisoformat(poll["at"].replace("Z", "+00:00")).timestamp() > 600:
-            return False
+        stale = not poll.get("ok") or time.time() - datetime.fromisoformat(poll["at"].replace("Z", "+00:00")).timestamp() > 600
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        stale = True
+    if stale and not sleepmode.push_fresh(SLEEPMODE, time.time()):
+        return False
+    try:
         return json.loads(SLEEPMODE.read_text().strip().splitlines()[-1]).get("on", False)
     except (OSError, ValueError, IndexError, KeyError):
         return False

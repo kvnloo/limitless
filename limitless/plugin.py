@@ -25,9 +25,9 @@ import time
 from datetime import date
 from typing import Callable
 
-from . import (bedtime, capture, card, card_view, catchup, coach_skill, explain_back, focus_safe, jobs,
+from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, focus_safe, jobs,
                jobs_runner, missed_brief,
-               hook_scope, labeler, modes, prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
+               hook_scope, labeler, modes, night_queue, prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
                tools, window_provider)
 from .envelope import missing
 from .prediction import LAG_DAYS as _PREDICTION_LAGS
@@ -136,6 +136,16 @@ def _breathing(args, now):
 
 def _quiet(args, now):
     return tools.quiet(state_dir(), now)
+
+
+def _autonomy(args, now):
+    return autonomy.tool(state_dir(), now, os.environ)
+
+
+def _night_queue(args, now):
+    def fallback():
+        return tools.priorities(_reader(), now, date.fromtimestamp(now))["value"]["line"]
+    return night_queue.tool(state_dir(), args, now, fallback)
 
 
 def _blocks(args, now):
@@ -480,6 +490,29 @@ or heart rate variability, no clock time, no advice. Read-only; nothing is writt
 tonight (until they wake up) or snoozed (until they write again), whether a push would be dropped and the \
 plain reason, with a label. The person sets it with one whole-message reply (quiet, quiet tonight, snooze, \
 on); there are no clock times or durations. Read-only; nothing is written or sent."), _quiet, "🔕"),
+    "limitless_autonomy": (_schema(
+        "limitless_autonomy",
+        "Whether the owner is asleep and the agent is autonomous, from phone Sleep mode: state autonomous \
+(Sleep mode on, not left on, began within one night), normal (off, left on or older than a night) or unknown (no \
+Sleep mode file); source push (the phone pushed it) or poller; since, when the activation began; and line, the \
+card line every turn carries while autonomous. Autonomous means: decide reversible steps without asking, park \
+material asks (money, secrets, sudo, deletes outside sandboxes, pushing to main, posting as the owner) for the \
+wake brief, never approve them. Read-only; nothing is written, and no config, approval or toolset changes."),
+        _autonomy, "🌙"),
+    "limitless_night_queue": (_schema(
+        "limitless_night_queue",
+        "The night queue: the owner's ordered list of what to work on while they sleep, in their own words. \
+action list (default, read-only): the items top first, and when the queue is empty the fallback, \
+limitless_priorities' first unmet outcome. add {text, position?}: add the owner's words verbatim (position is \
+one-based, the end by default). move {id, position}: reorder. drop {id}: remove. Every write needs confirm true: \
+the owner telling you what to focus on tonight is that yes; never add your own ideas. When Sleep mode turns on, \
+one Night run card for tek carries the queue in this order.",
+        {"action": {"type": "string", "enum": list(night_queue.ACTIONS)},
+         "text": {"type": "string", "description": "add: the owner's words, verbatim"},
+         "position": {"type": "integer", "description": "add/move: one-based place in the queue, top is one"},
+         "id": {"type": "string", "description": "move/drop: the item id from list"},
+         "confirm": {"type": "boolean", "description": "true only with the owner's yes in this turn"}}),
+        _night_queue, "🗒️"),
     "limitless_blocks": (_schema(
         "limitless_blocks",
         "Deep-work focus blocks from app activity (the ActivityWatch DB; work apps in config flow_work_apps): \
@@ -716,6 +749,9 @@ def register(ctx) -> None:
             clock=lambda: time.time(), today=lambda: date.fromtimestamp(time.time()), bands=_bands())))
         # after an absence over catchup_after_h, the next domain turn also gets a short catch-up (once per absence)
         ctx.register_hook("pre_llm_call", hook_scope.scoped(catchup.make_pre_llm_call(clock=lambda: time.time())))
+        # while phone Sleep mode says the owner is asleep, every turn (any domain: not scoped) gets the one
+        # autonomy line (autonomy.py, docs/night-autonomy.md); otherwise this hook adds nothing
+        ctx.register_hook("pre_llm_call", autonomy.make_pre_llm_call(clock=lambda: time.time()))
     # bedtime capture (off unless config bedtime_capture is "on"): an admitted message in an asleep or
     # wind_down window is saved for tomorrow and acknowledged; any error lets it through to the agent
     ctx.register_hook("post_gateway_admission", bedtime.make_post_gateway_admission(clock=lambda: time.time()))
