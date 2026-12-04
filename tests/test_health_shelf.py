@@ -34,6 +34,8 @@ def noop(data=None, error=None):
         calls.append((server, tool, dict(arguments or {})))
         if error == "unreachable":
             return {"ok": False, "error": "MCP server 'noop' is not connected"}
+        if error == "hidden":  # measured on a real Hermes + NOOP: no grant -> tools/list omits the tool
+            return {"ok": False, "error": f"Unknown tool: {tool}"}
         body = ({"isError": True, "data": {"error": error, "status": 401, "message": f"no grant {CANARY}"}} if error
                 else {"isError": False, "data": {**data, "note": CANARY}})
         return {"ok": True, "result": json.dumps(body)}
@@ -74,6 +76,7 @@ class Shelf(unittest.TestCase):
         pkg = shelf.packages(self.plugins, enabled={"sleep-regularity"})[0]
         for error, reason in (("unauthorized", "NOT RECORDING: no sleep grant"),
                               ("insufficient_scope", "NOT RECORDING: no sleep grant"),
+                              ("hidden", "NOT RECORDING: no sleep grant"),
                               ("unreachable", "NOT RECORDING: NOOP is not reachable")):
             with self.subTest(error):
                 out = shelf.run(pkg, noop(error=error), server="noop")

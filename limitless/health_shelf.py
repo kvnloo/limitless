@@ -87,8 +87,11 @@ def rejected(plugins_dir: Path, enabled: Iterable[str]) -> dict:
 
 def _noop_data(reply: Any) -> tuple[Optional[dict], Optional[str]]:
     """``ctx.call_mcp``'s envelope -> (NOOP data, None) or (None, NOT RECORDING reason)."""
-    if not isinstance(reply, dict) or not reply.get("ok"):
+    if not isinstance(reply, dict):
         return None, UNREACHABLE
+    if not reply.get("ok"):
+        # NOOP lists only granted categories' tools, so with no grant Hermes answers "Unknown tool: sleep_summary"
+        return None, NO_GRANT if str(reply.get("error", "")).startswith("Unknown tool") else UNREACHABLE
     body = reply.get("result")
     if isinstance(body, str):
         try:
