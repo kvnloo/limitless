@@ -18,7 +18,9 @@ stands, from kevin-push's log, push-sender.json and the sender confirm and outag
 for a sender reply, the confirmation not delivered yet, the recap waiting, or recap sent / settled; missing with
 no push log; kind source, words only, the two reply stages ending with the candidates), the push interrupted row
 (kevin-push's sent.json: missing when a row from the last day is marked unknown, i.e. a push was killed before it
-was confirmed, else live with none; kind source, words only), the Sleep mode row (sleepmode.jsonl's last row as
+was confirmed, else live with none; kind source, words only), the critical capped row (kevin-push's log.jsonl:
+missing when a critical push from the last day was dropped by the daily cap, else live with none; kind source,
+words only), the Sleep mode row (sleepmode.jsonl's last row as
 kevin-push's hold reads it: off, on since some words, left on and ignored, stale when on far longer than a night,
 or unknown; kind source, words only), the glide source row (glide_provider.path_status: live with ok and
 the words, missing when not configured, the file is missing or unreadable, or Glide is older; kind source,
@@ -362,6 +364,34 @@ def push_interrupted_row(now: float, home: Optional[Path] = None) -> dict:
               and 0 <= now - s["t"] < 86400 for s in (sent if isinstance(sent, list) else []))
     return _row(PUSH_INTERRUPTED_ROW, "source", MISSING if cut else LIVE,
                 PUSH_INTERRUPTED_CUT if cut else PUSH_INTERRUPTED_NONE)
+
+
+CRITICAL_CAPPED_ROW = "critical capped"
+CRITICAL_CAPPED = "a critical push was dropped by the daily cap"
+
+
+def critical_capped_row(now: float, home: Optional[Path] = None) -> dict:
+    """Whether the daily cap dropped a critical push: kevin-push's log (its own state dir,
+    ~/.local/state/kevin-push/log.jsonl) holds a ``cls: critical`` row from the last day whose ``how`` starts
+    ``log (daily cap)``. send_gate.decide never caps a critical push, so such a row means that broke: missing with
+    CRITICAL_CAPPED, else live with ``none`` (no log, or unreadable lines, are none too). Words only. Read-only.
+    Kind ``source``: --strict does not count it."""
+    p = (Path.home() if home is None else home) / ".local/state/kevin-push/log.jsonl"
+    try:
+        lines = p.read_text().splitlines()
+    except OSError:
+        lines = []
+    capped = False
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        capped = capped or (isinstance(r, dict) and r.get("cls") == "critical"
+                            and str(r.get("how", "")).startswith("log (daily cap)")
+                            and isinstance(r.get("at"), (int, float)) and 0 <= now - r["at"] < 86400)
+    return _row(CRITICAL_CAPPED_ROW, "source", MISSING if capped else LIVE,
+                CRITICAL_CAPPED if capped else PUSH_INTERRUPTED_NONE)
 
 
 SLEEP_MODE_ROW = "Sleep mode"
@@ -1329,7 +1359,8 @@ def report(cfg: Mapping, now: float) -> list:
     """Every row, in order: state dir, inputs, the last sync run, the uptime audit (uptime_row), north-star row
     two (delivery_row), kevin-push's sender profile (push_sender_row), the profiles that could be the sender
     (sender_candidates_row), where a push-outage recovery stands
-    (push_recovery_row), whether a push was cut off before it was confirmed (push_interrupted_row), phone Sleep
+    (push_recovery_row), whether a push was cut off before it was confirmed (push_interrupted_row), whether the
+    daily cap dropped a critical push in the last day (critical_capped_row), phone Sleep
     mode as kevin-push's hold
     reads it (sleep_mode_row), whether Glide's attention file is wired in (glide_source_row), whether the rides file is wired in
     (rides_source_row), the owner beacons when any is set (owner_beacon_row), the local labeler
@@ -1356,7 +1387,8 @@ def report(cfg: Mapping, now: float) -> list:
     rows = [state_row(path)] + input_rows(tools.status(reader, now, cfg)) + [run_row(reader, now)]
     rows += [uptime_row(reader, now), delivery_row(reader, cfg, now), push_sender_row(cfg),
              sender_candidates_row(cfg, state_dir=reader.path),
-             push_recovery_row(reader, cfg, now), push_interrupted_row(now), sleep_mode_row(cfg, now),
+             push_recovery_row(reader, cfg, now), push_interrupted_row(now), critical_capped_row(now),
+             sleep_mode_row(cfg, now),
              glide_source_row(cfg, now),
              rides_source_row(reader, now)]
     rows += [r for r in (owner_beacon_row(cfg, now),) if r is not None] + [local_labeler_row(cfg)]

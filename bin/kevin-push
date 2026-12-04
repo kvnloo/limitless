@@ -200,6 +200,8 @@ def main(argv):
         if verdict == "send":
             pending = uuid.uuid4().hex
             row = {"t": now, "k": g.key(title, body)}   # the key is the message without its why line
+            if cls == "critical":
+                row["cls"] = cls          # takes no daily-cap slot (send_gate.decide)
             if once:
                 row["once"] = once        # claimed only on real delivery (settle drops it on a failed send)
             sent.append(dict(row, pending=pending))   # counts for the cap and dedupe while the send runs

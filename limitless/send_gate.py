@@ -105,7 +105,10 @@ def once_sent(sent: list, once_key: "str | None", now: float) -> bool:
 def decide(tag: str, title: str, body: str, cls: str, now: float, sent: list, asleep: bool,
            window: "decision_window.JobWindow | None" = None, once_key: "str | None" = None,
            quiet: "tuple | None" = None) -> str:
-    """Return send | log | fold | hold | drop | duplicate | cap. `sent` = [{t, k[, once]}] Telegram sends.
+    """Return send | log | fold | hold | drop | duplicate | cap. `sent` = [{t, k[, once][, cls]}] Telegram sends.
+
+    The daily cap counts and limits only non-critical sends: a critical one is never capped, and its row
+    (``cls: critical``) takes no slot. Dedupe and `once_key` still apply to it.
 
     `window` (optional) gates on the job's decision window: hold when its window is not open,
     drop when the peak budget is spent. Without it every result is as before.
@@ -136,6 +139,7 @@ def decide(tag: str, title: str, body: str, cls: str, now: float, sent: list, as
     recent = [s for s in sent if now - s["t"] < 86400 and not s.get("quiet")]
     if any(s.get("k") == k and now - s["t"] < DEDUP_S for s in recent):
         return "duplicate"
-    if len(recent) >= DAILY_CAP:
+    # A critical alert is never capped, and its send (row cls "critical") never takes a non-critical slot.
+    if cls != "critical" and sum(s.get("cls") != "critical" for s in recent) >= DAILY_CAP:
         return "cap"
     return "send"
