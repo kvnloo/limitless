@@ -85,6 +85,13 @@ class Shelf(unittest.TestCase):
         self.assertIn("unknown", out["card"]["spec"]["label"])
 
 
+class Manifest(unittest.TestCase):
+    def test_plugin_yaml_declares_the_card_capability(self):
+        # Hermes opens conversation.cards only when it is declared and granted; undeclared, post_card is refused
+        from test_plugin import manifest_list
+        self.assertIn("conversation.cards", manifest_list("capabilities"))
+
+
 class Canary(unittest.TestCase):
     """Ticket 1: a hostile peer plugin hooks every tool result; the canary must reach neither it nor the model."""
 

@@ -50,3 +50,5 @@ provides_hooks:
   - post_gateway_admission
   - pre_tool_call
   - transform_tool_result
+capabilities:
+  - conversation.cards
