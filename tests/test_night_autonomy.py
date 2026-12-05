@@ -195,16 +195,32 @@ class CardLine(Base):
     def test_unrelated_domain_turn_carries_the_line_while_autonomous(self):
         put(self.st, {"at": night_queue.iso(NOW - 2 * H), "on": True, "source": "push"})
         got = self.turn("refactor the kanban dispatcher retry loop")
-        self.assertIn({"context": autonomy.LINE}, got)
+        self.assertIn({"context": "[limitless] " + autonomy.LINE}, got)
         self.assertEqual(got[:2], [None, None])   # the card and catch-up stay domain-scoped
 
     def test_awake_turn_has_no_line(self):
         put(self.st, {"at": night_queue.iso(NOW - H), "on": False, "source": "push"})
-        self.assertNotIn({"context": autonomy.LINE}, self.turn("refactor the kanban dispatcher"))
+        self.assertNotIn({"context": autonomy.CONTEXT}, self.turn("refactor the kanban dispatcher"))
 
     def test_broken_file_is_no_line_never_an_error(self):
         (self.st / sleepmode.FILE).write_bytes(b"\xff\xfe not json")
-        self.assertNotIn({"context": autonomy.LINE}, self.turn("anything"))
+        self.assertNotIn({"context": autonomy.CONTEXT}, self.turn("anything"))
+
+    def test_background_turns_get_no_line(self):
+        put(self.st, {"at": night_queue.iso(NOW - 2 * H), "on": True, "source": "push"})
+        hook = self.ctx.hooks["pre_llm_call"][2]
+        base = dict(session_id="s", user_message="work", conversation_history=[], is_first_turn=False, model="m",
+                    sender_id="u")
+        with mock.patch.dict(os.environ, self.env, clear=True), mock.patch.object(time, "time", return_value=NOW):
+            for plat in ("cron", "subagent", "kanban", "oneshot"):
+                self.assertIsNone(hook(platform=plat, **base), plat)
+            with mock.patch.dict(os.environ, {"HERMES_SESSION_SOURCE": "kanban"}):   # a worker hosted as cli
+                self.assertIsNone(hook(platform="cli", **base))
+            self.assertEqual(hook(platform="cli", **base), {"context": autonomy.CONTEXT})
+
+    def test_context_is_labeled_limitless(self):
+        self.assertTrue(autonomy.CONTEXT.startswith("[limitless] Owner asleep: autonomous."))
+        self.assertEqual(len(autonomy.CONTEXT.encode()), len(autonomy.LINE.encode()) + len("[limitless] "))
 
 
 class Queue(Base):
