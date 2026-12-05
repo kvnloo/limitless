@@ -238,6 +238,20 @@ class Experiment(unittest.TestCase):
         again = form_flow.lock_offer(self.st, DAY, AFTER, confirm=True)
         self.assertEqual(again["action"], prediction.REFUSED)
 
+    def test_the_flow_bot_path_experiment_tool_shows_the_offer_and_habit_predict_locks_it(self):
+        self.offer()
+        view = tools.experiment(self.st, AFTER, DAY)
+        fo = view["form_offer"]
+        self.assertEqual((fo["exercise"], fo["cue"]), ("front squat", "elbows up"))
+        self.assertNotIn("text", json.dumps(view["value"]))        # the value stays words; the offer rides beside it
+        a = fo["predict"]
+        r = tools.habit_predict(self.st, a["text"], a["metric"], a["direction"], DAY, AFTER, confirm=True,
+                                falsifier=a["falsifier"])
+        self.assertEqual(r["value"]["action"], prediction.LOCKED, r)
+        after = tools.experiment(self.st, AFTER, DAY, raw=True)
+        self.assertNotIn("form_offer", after)                       # locked: never rewritten, no second offer
+        self.assertIn("elbows up", after["value"]["prediction"]["text"])
+
     def test_no_offer_no_experiment(self):
         r = form_flow.lock_offer(self.st, DAY, AFTER, confirm=True)
         self.assertEqual(r["action"], prediction.REFUSED)
