@@ -94,7 +94,7 @@ class UpstreamPrBody(unittest.TestCase):
         self.assertEqual(hits, [])
 
     def test_the_private_patterns_catch_each_shape(self):
-        for sample in ("/home/someone/x", "10.0.0.7", "box.local", "a@b.example", "@someone", "Kevin",
+        for sample in ("/home/someone/x", "192.0.2.7", "box.local", "a@b.example", "@someone", "Kevin",
                        "62 bpm", "HRV", "Pixel", "555-123-4567", "ZX9Q81234AB", "1234567"):
             self.assertTrue(any(re.search(pat, sample) for pat, _ in BAD + PRIVATE), sample)
         for fine in ("#158538", "16a9936", "a910662", "2026-01-05T12:00:00+00:00", "stale_after_s=3600", "`ctx.register_x`"):
