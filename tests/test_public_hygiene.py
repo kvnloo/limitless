@@ -23,12 +23,13 @@ def tracked():
     return [ROOT / p for p in out if p != "tests/test_public_hygiene.py"]
 
 
-# Build/deploy config by exact file name; any other .json outside fixtures counts as data.
+# Build/deploy config by exact file name; only the public recipe seed has a path-specific exception.
 CONFIG_JSON = {"package.json", "vercel.json", "app.json", "tsconfig.json"}   # app.json: Expo app config
+PUBLIC_RECIPE_SEED = Path("limitless/meal_recipes.json")
 
 
 def is_data_file(rel):
-    if rel.name in CONFIG_JSON:
+    if rel.name in CONFIG_JSON or rel == PUBLIC_RECIPE_SEED:
         return False
     return (rel.suffix in {".db", ".sqlite", ".sqlite3", ".csv"}
             or (rel.suffix in {".jsonl", ".json"} and "fixtures" not in rel.parts))
@@ -52,9 +53,11 @@ class PublicHygiene(unittest.TestCase):
             self.assertFalse(is_data_file(Path(rel)), rel)
 
     def test_other_json_outside_fixtures_is_data(self):
-        for rel in ("site/state.json", "site/package-lock.json", "data/vercel.jsonl", "x.csv"):
+        for rel in ("site/state.json", "site/package-lock.json", "data/vercel.jsonl", "x.csv",
+                    "data/meal_recipes.json", "limitless/meal_history.json"):
             self.assertTrue(is_data_file(Path(rel)), rel)
         self.assertFalse(is_data_file(Path("tests/fixtures/state.json")))
+        self.assertFalse(is_data_file(PUBLIC_RECIPE_SEED))
 
     def test_no_data_files(self):
         data = [str(f.relative_to(ROOT)) for f in tracked()
