@@ -7,6 +7,9 @@ import re
 from . import decision_window
 
 DAILY_CAP, DEDUP_S = 6, 12 * 3600
+# The Feynman coach (docs/feynman.md) has its own lane: class "coach" sends like a decision but counts only against
+# COACH_CAP, so a busy day of asks never starves it and it never takes an ask's slot.
+COACH, COACH_CAP = "coach", 4
 # kevin-push's sender call is cut off after SEND_TIMEOUT_S; a sent.json row still marked pending after twice that
 # was left by a push killed before it could settle (OOM kill, reboot), so its delivery is unknown.
 SEND_TIMEOUT_S = 60
@@ -121,7 +124,7 @@ def decide(tag: str, title: str, body: str, cls: str, now: float, sent: list, as
     """
     if tag in FOLD:
         return "fold"
-    if not (cls in ("decision", "critical") or (tag, title) in ALWAYS):
+    if not (cls in ("decision", "critical", COACH) or (tag, title) in ALWAYS):
         return "log"
     if quiet_reason(quiet) is not None:
         return "drop"   # before the sleep hold: quiet drops, it never queues for the 'Back from nap' message
@@ -137,9 +140,12 @@ def decide(tag: str, title: str, body: str, cls: str, now: float, sent: list, as
             return w.action
     k = key(title, body)
     recent = [s for s in sent if now - s["t"] < 86400 and not s.get("quiet")]
-    if any(s.get("k") == k and now - s["t"] < DEDUP_S for s in recent):
+    # A coach prompt repeats its words by design (one explain-back per block); its once key is its dedupe.
+    if not (cls == COACH and once_key) and any(s.get("k") == k and now - s["t"] < DEDUP_S for s in recent):
         return "duplicate"
     # A critical alert is never capped, and its send (row cls "critical") never takes a non-critical slot.
-    if cls != "critical" and sum(s.get("cls") != "critical" for s in recent) >= DAILY_CAP:
+    if cls == COACH:
+        return "cap" if sum(s.get("cls") == COACH for s in recent) >= COACH_CAP else "send"
+    if cls != "critical" and sum(s.get("cls") not in ("critical", COACH) for s in recent) >= DAILY_CAP:
         return "cap"
     return "send"

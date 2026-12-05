@@ -25,7 +25,7 @@ import time
 from datetime import date
 from typing import Callable
 
-from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, focus_safe, jobs,
+from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, feynman, focus_safe, jobs,
                jobs_runner, missed_brief,
                hook_scope, labeler, modes, night_queue, prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
                tools, window_provider)
@@ -82,6 +82,8 @@ def _scorecard(args, now):
 def _capture(args, now):
     if args.get("kind") == explain_back.KIND:
         return explain_back.reply(state_dir(), args.get("text"), now)
+    if args.get("kind") == feynman.KIND:
+        return feynman.reply(state_dir(), args.get("text"), now)
     return capture.capture(state_dir(), args.get("text"), now)
 
 
@@ -190,6 +192,10 @@ def _phase(args, now):
 
 def _explain_back(args, now):
     return tools.explain_back(_reader(), now, raw=card.raw_in_prompt(os.environ))
+
+
+def _feynman(args, now):
+    return feynman.tool(state_dir(), now, raw=card.raw_in_prompt(os.environ))
 
 
 def _palace(args, now):
@@ -381,11 +387,13 @@ score, no streak. Read-only; nothing is written or sent."), _experiment, "🧪")
         "Record one thought, idea or to-do for later triage by appending it to the capture log. It only "
         "records: do not start, plan or delegate the captured item. With `kind: explain_back` it records the "
         "person's answer to the state card's explain-back offer, verbatim (Later or a bare Voice tap records "
-        "nothing); never grade the answer and never ask a follow-up about it.",
+        "nothing); never grade the answer and never ask a follow-up about it. With `kind: feynman` it records "
+        "the person's answer to a Feynman coach prompt (a pretest, explain-back, re-derive or night replay "
+        "message); the gaps they name in it (I could not explain X, stuck on X) are re-asked days later.",
         {"text": {"type": "string", "description": "The captured text, verbatim."},
-         "kind": {"type": "string", "enum": [explain_back.KIND],
-                  "description": "explain_back only for an answer to the explain-back offer; leave it out "
-                                 "otherwise."}}, ["text"]),
+         "kind": {"type": "string", "enum": [explain_back.KIND, feynman.KIND],
+                  "description": "explain_back for an answer to the explain-back offer, feynman for an answer "
+                                 "to a Feynman coach prompt; leave it out otherwise."}}, ["text"]),
         _capture, "📝"),
     "limitless_catchup": (_schema(
         "limitless_catchup",
@@ -614,6 +622,13 @@ for the latest wake and how many answers the last seven days hold, in plain word
 Self-reported. The words only; the answers' text needs the person's raw opt-in. It is a suggestion: never grade \
 an answer, never ask a follow-up of your own, no score, no streak; a skipped offer is not logged. Read-only; \
 nothing is written or sent."), _explain_back, "🗣️"),
+    "limitless_feynman": (_schema(
+        "limitless_feynman",
+        "The Feynman coach (pushed prompts, at most four a wake day: a morning pretest, an explain-back after \
+work, a re-derive of a gap the person named one, three and seven days earlier, and a night replay): which \
+prompts went out today, how many named gaps there are and how many are due for a re-ask, in plain words, plus \
+the pretest topic seeds. The gap phrases need the person's raw opt-in. Never grade an answer; no score, no \
+streak; a skipped prompt is not logged. Read-only; nothing is written or sent."), _feynman, "🧠"),
     "limitless_palace": (_schema(
         "limitless_palace",
         "Whether the one optional memory palace offer fits now, in plain words: off (config palace_link is not \

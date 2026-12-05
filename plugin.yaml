@@ -39,6 +39,7 @@ provides_tools:
   - limitless_uptime
   - limitless_phase
   - limitless_explain_back
+  - limitless_feynman
   - limitless_propose
   - limitless_priorities
   - limitless_palace

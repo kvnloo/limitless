@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""limitless-feynman [--send]: one pass of the Feynman coach (docs/feynman.md); prints one line.
+
+Without --send it is a dry run: the prompt it would push now (or why none), nothing pushed or written.
+With --send a due prompt goes out through `kevin-push limitless <question> "Reply: Voice / Later"` with
+CIRCADIAN_CLASS=coach (its own daily lane, send_gate.COACH_CAP), --once feynman:<wake>:<slot>:<kind>, --why <plain
+reason> and KEVIN_PUSH_STRICT=1. feynman.json in the state dir records the prompt only on a real delivery; any
+other answer (held, capped, quiet) is tried again after feynman.RETRY_S. The pass also keeps the chat wake there.
+kevin-push is $KEVIN_PUSH_BIN, else the kevin-push next to this script (the same send gate as this checkout).
+Run it every few minutes (a cron job or timer); it polls and pushes at most one prompt a pass, never on a clock time.
+"""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from limitless import feynman  # noqa: E402
+from limitless.send_gate import COACH  # noqa: E402
+from limitless.state_reader import state_dir  # noqa: E402
+
+DELIVERED = "telegram"
+
+
+def kevin_push(title, body, once, why):
+    exe = os.environ.get("KEVIN_PUSH_BIN") or str(Path(__file__).resolve().parent / "kevin-push")
+    env = dict(os.environ, KEVIN_PUSH_STRICT="1", CIRCADIAN_CLASS=COACH)
+    env.pop("KEVIN_PUSH_ONCE", None)
+    env.pop("KEVIN_PUSH_WHY", None)
+    try:
+        r = subprocess.run([exe, "limitless", title, body, "--once", once, "--why", why], env=env,
+                           capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"kevin-push did not run ({type(e).__name__})"
+    lines = [ln for ln in r.stdout.splitlines() if ln.startswith("kevin-push: ")]
+    how = lines[-1][len("kevin-push: "):].strip() if lines else ""
+    return DELIVERED if r.returncode == 0 and how == DELIVERED else f"{how or 'no report'} (exit {r.returncode})"
+
+
+def main(argv):
+    args = argv[1:]
+    if any(a != "--send" for a in args):
+        print(__doc__.splitlines()[0], file=sys.stderr)
+        return 2
+    send, now, sd = "--send" in args, time.time(), state_dir()
+    if not Path(sd).is_dir():
+        print("feynman: no state dir")
+        return 0
+    p, mark, wake = feynman.plan(sd, now)
+    if p is None or wake is None:
+        if send:
+            feynman.save_mark(sd, mark)     # keeps the chat wake current
+        print(f"feynman: nothing due ({'no wake seen' if wake is None else feynman.words([s.get('kind') for s in mark['sent']])})")
+        return 0
+    if not send:
+        print(f"feynman: would push {p.kind}: {p.line}")
+        return 0
+    how = kevin_push(p.line, feynman.REPLY, feynman.once_key(p, wake, len(mark["sent"])), p.why)
+    feynman.save_mark(sd, feynman.record(mark, p, now, how == DELIVERED))
+    print(f"feynman: {p.kind} {how}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
