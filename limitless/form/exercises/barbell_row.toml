@@ -1,0 +1,66 @@
+# Bent-over barbell row. The bar starts hanging; the pull up is the concentric.
+id = "barbell_row"
+name = "Barbell row"
+family = "row"
+status = "hand"
+equipment = "barbell"
+standing = true
+landmarks = ["shoulder", "elbow", "wrist", "hip", "knee"]
+implement = { kind = "barbell", track = "wrist", rule = "the bar is in the hands, so it rides at the wrist; tap a 45 cm plate for a scale" }
+motion = { start = "bottom" }
+mass = { load = 1.0, body = 0.0 }
+cue_words = ["elbows", "squeeze", "torso", "hinge", "lats", "belly button", "pull"]
+sources = ["NSCA Exercise Technique Manual for Resistance Training, 3rd ed., bent-over row"]
+
+[variants.bent_over]
+name = "Bent-over"
+detect = { metric = "bottom.trunk", range = [40, 95] }
+ghost.top = { elbow = 80, shoulder = 50, trunk = 60, hip = 110, knee = 160 }
+ghost.bottom = { elbow = 175, shoulder = 85, trunk = 60, hip = 110, knee = 160 }
+source = "torso about 45–75° from vertical and still"
+
+[variants.upright]
+name = "Upright / cheat"
+detect = { metric = "bottom.trunk", range = [0, 40] }
+ghost.top = { elbow = 80, shoulder = 40, trunk = 30, hip = 145, knee = 165 }
+ghost.bottom = { elbow = 175, shoulder = 70, trunk = 30, hip = 145, knee = 165 }
+source = "torso high; more upper-trap"
+
+[[checks]]
+id = "torso_still"
+metric = "max.trunk"
+green = [0, 85]
+yellow = [0, 100]
+weight = 15
+views = ["side", "oblique"]
+cue = "Hold the hinge: the torso swung to {value:.0f}° from vertical."
+good = "Torso held ({value:.0f}°)."
+
+[[checks]]
+id = "pull_height"
+metric = "top.elbow"
+green = [30, 105]
+yellow = [30, 125]
+weight = 15
+views = ["side", "oblique"]
+cue = "Row higher: the elbow only bent to {value:.0f}° at the top."
+good = "Full pull ({value:.0f}° at the elbow)."
+
+[[checks]]
+id = "arm_symmetry"
+metric = "lr.top.elbow"
+green = [0, 12]
+yellow = [0, 20]
+weight = 10
+views = ["front", "back"]
+cue = "Pull evenly: left and right elbows differed by {value:.0f}°."
+good = "Even pull ({value:.0f}° apart)."
+
+[[checks]]
+id = "eccentric_tempo"
+metric = "ecc_s"
+green = [0.8, 8]
+yellow = [0.5, 10]
+weight = 10
+cue = "Lower under control: the bar dropped in {value:.1f} s."
+good = "Controlled lowering ({value:.1f} s)."
