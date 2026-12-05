@@ -340,6 +340,24 @@ def experiment_args(mark: dict) -> dict:
             "falsifier": f"velocity loss per {ex} set is no lower in the week I practise it, or I could not keep the cue"}
 
 
+def offer_view(state_dir, today: date) -> Optional[dict]:
+    """What limitless_experiment shows beside its envelope (key ``form_offer``) while a Form cue offer waits: the
+    exercise and cue in words, and the ``predict`` arguments for limitless_habit predict, which the flow bot
+    calls with ``confirm: true`` only after the person said yes (Experiment) in this turn. Read-only. None when
+    no offer is on file, or when this week's prediction is already locked (never rewritten)."""
+    mark = load_mark(state_dir)
+    if mark is None:
+        return None
+    from . import tools
+    week = tools._predict_week(state_dir, today)
+    if _prediction.locked(state_dir, week.isoformat()) is not None:
+        return None
+    a = experiment_args(mark)
+    return {"exercise": mark["exercise"], "cue": mark["cue"],
+            "how": "limitless_habit predict with these arguments and confirm true, only after the person says yes",
+            "predict": a}
+
+
 def lock_offer(state_dir, today: date, now: float, confirm: bool = False) -> dict:
     """Lock the last offer's cue as this week's prediction (prediction.lock); writes only with ``confirm`` True,
     the person's yes in this turn. Refused in words with no offer on file."""
@@ -348,7 +366,8 @@ def lock_offer(state_dir, today: date, now: float, confirm: bool = False) -> dic
         return {"action": _prediction.REFUSED, "reason": "no workout offer is waiting: nothing locked",
                 "prediction": None}
     a = experiment_args(mark)
-    week = today - timedelta(days=0)
+    from . import tools
+    week = tools._predict_week(state_dir, today)
     return _prediction.lock(state_dir, week.isoformat(), a["text"], a["metric"], a["direction"],
                             write=confirm is True, today=today, now=now, falsifier=a["falsifier"])
 
