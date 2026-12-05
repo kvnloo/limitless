@@ -6,7 +6,7 @@ status = "golden"
 equipment = "barbell"
 standing = true
 landmarks = ["shoulder", "hip", "knee", "ankle"]
-implement = { kind = "barbell", track = "shoulder", rule = "a high-bar sits on the traps, so the bar rides at the shoulder line; tap a 45 cm plate for a scale" }
+implement = { kind = "barbell", track = "shoulder", rule = "a high-bar sits on the traps, so the bar rides at the shoulder line" }
 motion = { start = "top" }
 mass = { load = 1.0, body = 0.85 }
 cue_words = ["depth", "knees", "chest", "brace", "hips", "heels", "bar path", "parallel", "drive"]

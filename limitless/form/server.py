@@ -16,7 +16,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -24,6 +25,8 @@ from . import export, history, library, youtube
 from .store import Store, home
 
 TOKEN_ENV = "LIMITLESS_FORM_TOKEN"
+CORS_ENV = "LIMITLESS_FORM_CORS"          # comma-separated origins, for the web build only
+MEDIA = ("/overlay.mp4", "/report.pdf")
 MAX_UPLOAD = 500 * 1024 * 1024
 VIDEO_SUFFIXES = (".mp4", ".mov", ".m4v", ".webm")
 
@@ -72,11 +75,23 @@ def create_app(store: Optional[Store] = None, token: Optional[str] = None, analy
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="form-job")
     lock = threading.Lock()
 
-    def auth(authorization: Optional[str] = Header(None)):
-        if token and not (authorization and secrets.compare_digest(authorization, f"Bearer {token}")):
-            raise HTTPException(401, "bad or missing token")
+    def auth(request: Request, authorization: Optional[str] = Header(None)):
+        if not token:
+            return
+        if authorization and secrets.compare_digest(authorization, f"Bearer {token}"):
+            return
+        # A <video> or PDF viewer cannot send a header, so the two media files also take ?token=.
+        q = request.query_params.get("token")
+        if q and request.method == "GET" and request.url.path.endswith(MEDIA) \
+                and secrets.compare_digest(q, token):
+            return
+        raise HTTPException(401, "bad or missing token")
 
     app = FastAPI(title="Limitless Form", version="0.1.0", dependencies=[Depends(auth)])
+    origins = [o for o in os.environ.get(CORS_ENV, "").split(",") if o.strip()]
+    if origins:   # only the web build needs this; the phone app is not a browser
+        app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in origins],
+                           allow_methods=["*"], allow_headers=["Authorization", "Content-Type"])
 
     def submit(fn, *a):
         if analyse_inline:

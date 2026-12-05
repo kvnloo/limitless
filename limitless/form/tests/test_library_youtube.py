@@ -70,8 +70,13 @@ class YouTubeLinks(unittest.TestCase):
         lines = youtube.caption_lines(vtt)
         self.assertEqual(lines, ["brace your core", "knees out over the toes", "acknowledge the depth"])
         got = youtube.cue_lines(lines, ("brace", "knees", "depth", "edge"))
-        self.assertEqual([g["line"] for g in got], lines)
+        # A hit carries its neighbours; a hit already inside the previous passage joins it instead of repeating.
+        self.assertEqual(got, [{"words": ["brace", "knees"], "line": "brace your core knees out over the toes"},
+                               {"words": ["depth"], "line": "acknowledge the depth"}])
         self.assertEqual(youtube.cue_lines(["the ledge"], ("edge",)), [])
+        chunks = ["so at the bottom", "drive your knees out", "and stand up tall", "next we talk about", "the hip hinge"]
+        self.assertEqual(youtube.cue_lines(chunks, ("knees",)),
+                         [{"words": ["knees"], "line": "so at the bottom drive your knees out and stand up tall"}])
 
     def test_a_reference_ghost_is_the_median_of_complete_reps(self):
         reps = [{"partial": False, "top.knee": 170, "bottom.knee": 60}, {"partial": False, "top.knee": 176,

@@ -40,6 +40,10 @@ class Api(unittest.TestCase):
         with TestClient(self.c.app) as anon:
             self.assertEqual(anon.get("/workouts").status_code, 401)
             self.assertEqual(anon.get("/health", headers={"Authorization": "Bearer nope"}).status_code, 401)
+            # the query token opens only the two media files, never the API
+            self.assertEqual(anon.get("/workouts", params={"token": "t0k"}).status_code, 401)
+            self.assertEqual(anon.get("/sets/x/overlay.mp4", params={"token": "nope"}).status_code, 401)
+            self.assertEqual(anon.get("/sets/x/overlay.mp4", params={"token": "t0k"}).status_code, 404)
         self.assertEqual(self.c.get("/health").status_code, 200)
 
     def test_the_library_lists_hand_and_draft_specs(self):

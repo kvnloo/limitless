@@ -32,6 +32,7 @@ metric = "top.elbow"
 green = [160, 180]
 yellow = [145, 180]
 weight = 20
+views = ["side", "oblique"]
 cue = "Finish the lockout: the elbow only opened to {value:.0f}°."
 good = "Full lockout ({value:.0f}° at the elbow)."
 

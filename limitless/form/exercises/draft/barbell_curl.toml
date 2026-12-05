@@ -6,7 +6,7 @@ status = "draft"
 equipment = "barbell"
 standing = true
 landmarks = ["shoulder", "elbow", "wrist", "hip"]
-implement = { kind = "barbell", track = "wrist", rule = "the bar is in the hands, so it rides at the wrist; tap a 45 cm plate for a scale" }
+implement = { kind = "barbell", track = "wrist", rule = "the bar is in the hands, so it rides at the wrist" }
 motion = { start = "bottom" }
 mass = { load = 1.0, body = 0.0 }
 cue_words = ["elbows", "swing", "squeeze", "full range", "control", "pin"]

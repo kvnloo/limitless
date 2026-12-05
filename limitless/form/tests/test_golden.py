@@ -95,6 +95,8 @@ class Golden(unittest.TestCase):
         self.near([r["concentric"][1] for r in reps], c["lockout_frames"], c["tolerance_frames"], "lockouts")
         self.assertTrue(all(r["bottom.elbow"] < 70 and r["top.elbow"] > 145 for r in reps))
         self.assertTrue(all(r["lr.top.elbow"] is not None for r in reps))    # back view: symmetry is judged
+        # ...but not lockout: from behind, the 2D elbow angle is grip width (159° here at a visible lockout).
+        self.assertNotIn("lockout", [q["check"] for q in p["cues"]])
         self.assertTrue(all(25 < r["rom_cm"] < 70 for r in reps), [r["rom_cm"] for r in reps])
 
     def test_no_people_abstains(self):

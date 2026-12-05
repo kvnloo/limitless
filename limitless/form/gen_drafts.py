@@ -13,7 +13,7 @@ from pathlib import Path
 from .library import ROOT, parse
 
 IMPLEMENT = {
-    "barbell": ("barbell", "wrist", "the bar is in the hands, so it rides at the wrist; tap a 45 cm plate for a scale"),
+    "barbell": ("barbell", "wrist", "the bar is in the hands, so it rides at the wrist"),
     "dumbbell": ("dumbbell", "wrist", "a dumbbell is in the hand, so it rides at the wrist"),
     "kettlebell": ("kettlebell", "wrist", "the kettlebell is in the hands, so it rides at the wrist"),
     "bodyweight": ("bodyweight", None, "the body is the implement"),

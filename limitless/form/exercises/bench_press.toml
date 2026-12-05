@@ -1,4 +1,4 @@
-# Bench press. Lying, so body-height scale is off: tap a plate. Filmed from the side or the foot end.
+# Bench press. Lying, so body-height scale is off: cm, m/s and W need plate_px. Filmed from the side or the foot end.
 id = "bench_press"
 name = "Bench press"
 family = "press"
@@ -6,7 +6,7 @@ status = "hand"
 equipment = "barbell"
 standing = false
 landmarks = ["shoulder", "elbow", "wrist"]
-implement = { kind = "barbell", track = "wrist", rule = "the bar sits over the wrists; tap a 45 cm plate for a scale" }
+implement = { kind = "barbell", track = "wrist", rule = "the bar sits over the wrists" }
 motion = { start = "top" }
 mass = { load = 1.0, body = 0.0 }
 cue_words = ["touch", "elbows", "tuck", "arch", "leg drive", "shoulder blades", "lockout", "bar path"]

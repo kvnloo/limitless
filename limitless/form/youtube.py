@@ -68,15 +68,24 @@ def caption_lines(vtt: str) -> list[str]:
     return out
 
 
-def cue_lines(lines: list[str], words: tuple[str, ...], limit: int = 8) -> list[dict]:
-    """Caption lines that use one of the exercise's cue words, first occurrence of each line, at most ``limit``."""
-    out, seen = [], set()
-    for ln in lines:
-        low = ln.lower()
-        hit = [w for w in words if re.search(rf"\b{re.escape(w.lower())}\b", low)]
-        if hit and low not in seen:
-            seen.add(low)
-            out.append({"words": hit, "line": ln})
+def cue_lines(lines: list[str], words: tuple[str, ...], limit: int = 8, context: int = 1) -> list[dict]:
+    """Passages around caption lines that use one of the exercise's cue words, at most ``limit``.
+
+    Auto captions cut speech into five-to-eight-word chunks, so a lone chunk ("elbows and shove your knees") is not a
+    quote. Each hit takes ``context`` lines either side; a hit already inside the previous passage joins it.
+    """
+    def hits(text: str) -> list[str]:
+        return [w for w in words if re.search(rf"\b{re.escape(w.lower())}\b", text.lower())]
+
+    out, seen, end = [], set(), 0
+    for i, ln in enumerate(lines):
+        if i < end or not hits(ln):
+            continue
+        lo, end = max(i - context, end), min(i + context + 1, len(lines))
+        text = " ".join(lines[lo:end])
+        if text.lower() not in seen:
+            seen.add(text.lower())
+            out.append({"words": hits(text), "line": text})
             if len(out) >= limit:
                 break
     return out

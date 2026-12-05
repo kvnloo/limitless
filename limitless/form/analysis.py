@@ -413,7 +413,7 @@ def _limits(view: str, sc: dict, mass) -> list[str]:
     if view == "oblique":
         out.append("three-quarter camera: angles are foreshortened; a side camera is more exact")
     if not sc["px_per_cm"]:
-        out.append("no scale: cm, m/s and W are not reported (set a height with feet in frame, or tap a plate)")
+        out.append("no scale: cm, m/s and W are not reported (set your height in Settings and film head to feet)")
     if mass is None:
         out.append("no load entered: power (W) is not reported")
     return out
