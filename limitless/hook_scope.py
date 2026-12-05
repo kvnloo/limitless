@@ -5,7 +5,8 @@ asking about themself: a short, user-typed message that names a limitless topic 
 habits, bedtime, the decision window, the wearable) together with a first-person word ("how did I sleep", "my focus is
 shot"), or that names limitless itself. Any other turn gets None, 0 bytes:
 
-- background turns (``cron``, ``subagent``, ``kanban``, ``oneshot``: northstar's ROT_BACKGROUND): no user is reading
+- background turns (``cron``, ``subagent``, ``kanban``, ``oneshot``: northstar's ROT_BACKGROUND; also ``tool``, ``batch``,
+  ``api``, ``api_server``, ``webhook``, ``curator``, which are machine-paced too): no user is reading
   them. The ``platform`` kwarg is ``cli`` for CLI- and gateway-hosted turns, so the session source is read too
   (``session_sources``);
 - long messages (over ``MAX_CHARS``) and skill invocations: work prompts, which say health / focus / stress in passing
@@ -28,7 +29,9 @@ logger = logging.getLogger(__name__)
 
 CONFIG_KEY = "hook_scope"
 MAX_CHARS = 2048
-UNATTENDED_PLATFORMS = frozenset({"cron", "subagent", "kanban", "oneshot"})  # northstar ROT_BACKGROUND
+# northstar ROT_BACKGROUND (cron, subagent, kanban, oneshot) plus the other machine-paced sources: nobody types these.
+UNATTENDED_PLATFORMS = frozenset({"cron", "subagent", "kanban", "oneshot", "tool", "batch", "api", "api_server",
+                                  "webhook", "curator"})
 SKILL_INVOKED = re.compile(r"^\s*\[(?:IMPORTANT|SYSTEM): The user has invoked", re.I)
 NAMED = re.compile(r"\blimitless\b", re.I)
 DOMAIN = re.compile(
@@ -73,7 +76,7 @@ def session_sources() -> tuple:
 
 
 def unattended(platform=None) -> bool:
-    """A background turn: the ``platform`` kwarg or any session source is cron / subagent / kanban / oneshot."""
+    """A background turn: the ``platform`` kwarg or any session source is a machine-paced source (UNATTENDED_PLATFORMS)."""
     if isinstance(platform, str) and platform.strip().lower() in UNATTENDED_PLATFORMS:
         return True
     return any(s in UNATTENDED_PLATFORMS for s in session_sources())
