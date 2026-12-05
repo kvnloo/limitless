@@ -438,6 +438,10 @@ def experiment(state_dir, now: float, today: date, raw: bool = False) -> dict:
            "label": _t1(word, EXPERIMENT_MODALITY), "note": EXPERIMENT_NOTE}
     if firsts:                               # the newest prediction's habit, on the evidence ladder
         out["strength"] = _habit_strength(state_dir, firsts[-1]["week_of"])
+    from . import form_flow   # lazy: form_flow imports jobs_runner, which imports this module
+    offer = form_flow.offer_view(state_dir, today)
+    if offer is not None:                    # the Form cue offered at the last focus end, to lock on a yes
+        out["form_offer"] = offer
     return out
 
 
