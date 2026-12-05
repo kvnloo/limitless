@@ -1,0 +1,91 @@
+# Standing barbell overhead press. Two valid bottoms (the tweet's point): bar to the collarbone (full range) or
+# elbows to shoulder height (pin press / partial range). The deeper one is never marked red.
+id = "overhead_press"
+name = "Overhead press"
+family = "press"
+status = "golden"
+equipment = "barbell"
+standing = true
+landmarks = ["shoulder", "elbow", "wrist", "hip"]
+implement = { kind = "barbell", track = "wrist", rule = "the bar sits in the hands, so it rides at the wrist line" }
+motion = { start = "bottom" }
+mass = { load = 1.0, body = 0.0 }
+cue_words = ["lockout", "elbows", "forearms", "ribs", "glutes", "bar path", "head through", "stack", "brace"]
+sources = [
+  "NSCA Essentials of Strength Training and Conditioning, 4th ed., shoulder press",
+  "Starting Strength, 3rd ed., ch. 4 (vertical forearms, bar over the mid-foot at lockout)",
+]
+
+[variants.full_rom]
+name = "Full range (bar to collarbone)"
+detect = { metric = "bottom.elbow", range = [0, 80] }
+ghost.top = { knee = 178, hip = 178, trunk = 2, shoulder = 172, elbow = 174 }
+ghost.bottom = { knee = 178, hip = 178, trunk = 4, shoulder = 35, elbow = 50 }
+source = "bar touches the collarbone between reps"
+
+[variants.shoulder_height]
+name = "Elbows to shoulder height"
+detect = { metric = "bottom.elbow", range = [80, 120] }
+ghost.top = { knee = 178, hip = 178, trunk = 2, shoulder = 172, elbow = 174 }
+ghost.bottom = { knee = 178, hip = 178, trunk = 2, shoulder = 90, elbow = 95 }
+source = "upper arm parallel to the floor between reps; a shorter, shoulder-friendlier range"
+
+[[checks]]
+id = "lockout"
+metric = "top.elbow"
+green = [160, 180]
+yellow = [145, 180]
+weight = 20
+# Elbow extension happens front-to-back, which a front or back camera cannot see; from there the 2D angle
+# measures grip width instead (a wide grip read 159° at a visible lockout on the golden clip).
+views = ["side", "oblique"]
+cue = "Finish the lockout: the elbow only opened to {value:.0f}°."
+good = "Full lockout ({value:.0f}° at the elbow)."
+
+[[checks]]
+id = "lockout_symmetry"
+metric = "lr.top.elbow"
+green = [0, 8]
+yellow = [0, 15]
+weight = 15
+views = ["front", "back"]
+cue = "Lock both arms out evenly: left and right elbows differed by {value:.0f}° at the top."
+good = "Both arms locked out evenly ({value:.0f}° apart)."
+
+[[checks]]
+id = "forearms_vertical"
+metric = "bottom.forearm"
+green = [0, 15]
+yellow = [0, 25]
+weight = 15
+views = ["front", "back", "side"]
+cue = "Stack the wrists over the elbows: the forearms tilted {value:.0f}° off vertical at the bottom."
+good = "Forearms stacked ({value:.0f}° off vertical)."
+
+[[checks]]
+id = "lean_back"
+metric = "top.trunk"
+green = [0, 10]
+yellow = [0, 18]
+weight = 15
+views = ["side", "oblique"]
+cue = "Squeeze the glutes and keep the ribs down: the torso leaned {value:.0f}° at lockout."
+good = "Torso stayed stacked ({value:.0f}°)."
+
+[[checks]]
+id = "eccentric_tempo"
+metric = "ecc_s"
+green = [1.0, 8]
+yellow = [0.6, 10]
+weight = 10
+cue = "Lower under control: the bar came down in {value:.1f} s; aim for about 1.5 s."
+good = "Controlled lowering ({value:.1f} s)."
+
+[[checks]]
+id = "fatigue"
+metric = "velocity_loss_pct"
+green = [0, 20]
+yellow = [0, 35]
+weight = 10
+cue = "The set slowed {value:.0f}% from the fastest rep; reps past about 20% loss add fatigue more than speed."
+good = "Speed held across the set ({value:.0f}% velocity loss)."
