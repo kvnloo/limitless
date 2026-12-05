@@ -23,6 +23,7 @@ from . import (anki as _anki, app_candidates as _app_candidates, asks as _asks, 
                stop_rule as _stop_rule,
                strength as _strength, tier_audit as _tier_audit, uptime_audit as _uptime,
                weekly_target as _weekly_target, wind_down)
+from . import meal as _meal
 from . import mock_guard as _mock_guard
 from . import push_reach as _push_reach
 from .envelope import STALE_H, _tier as _envelope_tier, envelope, missing, with_label
@@ -1237,7 +1238,30 @@ def propose_state(reader: StateReader, now: float, today: date, bands: Optional[
         put("habit_today", hv.get("today"), h.get("evidence_tier"))
     elif isinstance(h, dict) and (h.get("reason") or isinstance(hv, dict)):
         put("habit_week", "not running", h.get("evidence_tier") if hv else "direct")
+    if _guard(lambda: bool(config(env, home).get(MEAL_CONFIG)), False):
+        row = _guard(lambda: meal_idea(reader, now, today, state, env, home), None)
+        put("meal", "idea ready" if row else "off", tiers.get("window") if row and state["window"] else "indirect")
     return state, tiers
+
+
+MEAL_CONFIG = "meal_engine"   # config.json: true turns on the one meal idea in limitless_propose (default off)
+
+
+def meal_idea(reader: StateReader, now: float, today: date, state: Mapping,
+              env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None) -> Optional[dict]:
+    """The top meal.pick row for now, or None: laziness defaults from the window, sleep debt and naps labels
+    (meal.lazy_default; unknown changes nothing), the bundled corpus, and none in the wind-down window or asleep.
+    Read-only; no intake is read or logged."""
+    if state.get("asleep") is True or state.get("window") == "wind_down":
+        return None
+    sd = _guard(lambda: sleep_debt(reader, now, today, env=env, home=home), {})
+    nap = _guard(lambda: naps(reader, now, today, env=env, home=home), {})
+    labels = {"window": state.get("window"),
+              "sleep_debt": ((sd or {}).get("label") or {}).get("label") if (sd or {}).get("value") else None,
+              "naps": ((nap or {}).get("label") or {}).get("label") if (nap or {}).get("value") else None}
+    lazy = _meal.lazy_default(labels)["lazy"]
+    got = _meal.pick(_meal.load_corpus(), lazy, health=70, comfort=30, n=1, window=state.get("window"))
+    return got["top"][0] if got["top"] else None
 
 
 def _priority_snapshot(reader, now, today, env=None, home=None, tz=None):
@@ -1284,6 +1308,10 @@ def propose(reader: StateReader, now: float, today: date, bands: Optional[Mappin
         note = _priorities.compensation(reader, report, ctx, now, today, env, home)
         if note and _priorities.mark_once(reader, today, root['id']):
             result['compensation'] = note[1]
+    if result['rule_id'] == 'meal-idea':
+        line = _meal.meal_line(_guard(lambda: meal_idea(reader, now, today, state, env, home), None))
+        if line:
+            result['meal'] = line['line']
     return _propose.derived(result, tiers)
 
 
