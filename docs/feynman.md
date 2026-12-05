@@ -37,7 +37,7 @@ The rules, all in `feynman.due` (pure):
 ## Topic seeds
 
 The pretest topic rotates one seed per wake day. Seeds come from config `feynman_topics` (a list of strings),
-else from `limitless/feynman_topics.json`. The shipped defaults cover sensemaking, AI and human performance,
+else from `feynman.DEFAULT_TOPICS`. The shipped defaults cover sensemaking, AI and human performance,
 sleep and health, memory, chess and music theory. Edit the config to change them, not the code.
 
 ## The gap queue

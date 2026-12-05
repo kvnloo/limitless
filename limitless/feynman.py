@@ -35,8 +35,12 @@ from .state_reader import config, parse_ts
 
 KIND = SOURCE = "feynman"
 MARK_FILE = "feynman.json"
-TOPICS_FILE = Path(__file__).with_name("feynman_topics.json")
 TOPICS_CONFIG = "feynman_topics"
+# Fallback pretest seeds when config feynman_topics is unset: sensemaking, AI and human performance, sleep and
+# health, memory, chess, music theory. The person's own seeds belong in their config, not here.
+DEFAULT_TOPICS = ("the OODA loop", "attention in a transformer", "sleep pressure", "heart rate variability",
+                  "chunking in memory", "the method of loci", "spaced repetition", "a chess opening principle",
+                  "a chord progression resolving", "forming a good question")
 CHOICES = ("Voice", "Later")
 REPLY = one_tap.choices_line(CHOICES)
 
@@ -72,14 +76,9 @@ class Prompt(NamedTuple):
 # --- topics and gaps --------------------------------------------------------------------------------------------
 
 def topics(cfg: Optional[Mapping] = None) -> list:
-    """Config ``feynman_topics`` (a list of strings), else feynman_topics.json's ``topics``. [] when neither."""
+    """Config ``feynman_topics`` (a list of strings), else DEFAULT_TOPICS."""
     v = (cfg or {}).get(TOPICS_CONFIG)
-    if not isinstance(v, list):
-        try:
-            v = json.loads(TOPICS_FILE.read_text(encoding="utf-8")).get("topics")
-        except (OSError, ValueError, AttributeError):
-            v = None
-    return [t.strip() for t in v or () if isinstance(t, str) and t.strip()]
+    return [t.strip() for t in (v if isinstance(v, list) else DEFAULT_TOPICS) if isinstance(t, str) and t.strip()]
 
 
 def topic_for(seeds: list, wake: float) -> Optional[str]:
