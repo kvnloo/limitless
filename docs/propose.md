@@ -24,6 +24,7 @@ already computed. `tools.propose_state` builds that dict read-only:
 | `anki` | set, not set | `LIMITLESS_ANKI` or config `anki_collection` (the collection is not opened) |
 | `habit_week` | running, not running | `limitless_habit` |
 | `habit_today` | Done, No, Skipped, unlogged | `limitless_habit`'s `today` |
+| `meal` | idea ready, off | only with config `meal_engine: true`: `tools.meal_idea` ([meal engine](meal.md)) found one outside wind-down |
 
 Anything else, including a missing label, `None`, "unknown" or a lookalike such as `1` for true, is
 unknown. **An unknown label never triggers a rule.** No state dir at all makes every label unknown.
@@ -41,6 +42,7 @@ Read in order; the first rule whose conditions all hold wins; no match is `NO_SU
 | 5 | `peak-ask` | post_wake_peak is open and peak_ask is waiting | decide the one waiting ask |
 | 6 | `anki-trough` | window is trough and anki is set | a short Anki review |
 | 7 | `habit-checkin` | habit_week is running and habit_today is unlogged | answer today's habit check-in |
+| 8 | `meal-idea` | meal is idea ready (opt-in) | one meal idea, with a words-only `meal` line beside it |
 | - | `nothing-fits` | nothing above | NO_SUGGESTION |
 
 Every rule is an event or a state, never a clock time. `peak-ask` keeps the decision window's one decision

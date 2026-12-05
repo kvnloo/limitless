@@ -1,0 +1,1414 @@
+[
+ {
+  "slug": "5minute-tasty-squash-beans",
+  "name": "5-Minute Tasty Squash and Beans",
+  "region": "Nicoya",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/5minute-tasty-squash-beans/",
+  "crowd_rating": 3.77,
+  "comfort_of": null,
+  "health_score": 75,
+  "comfort_score": 31,
+  "active_min": 20,
+  "effort_min": 600,
+  "dishes": 1,
+  "make_ahead": true,
+  "health_why": [
+   "legumes",
+   "whole grain",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bean",
+   "brown rice",
+   "squash",
+   "avocado"
+  ]
+ },
+ {
+  "slug": "adventist-brown-rice-salad",
+  "name": "Adventist Brown Rice Salad",
+  "region": "Loma Linda",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/adventist-brown-rice-salad/",
+  "crowd_rating": 3.67,
+  "comfort_of": null,
+  "health_score": 65,
+  "comfort_score": 13,
+  "active_min": 15,
+  "effort_min": 135,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "whole grain",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "brown rice",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "adventist-gumbo",
+  "name": "Adventist Gumbo",
+  "region": "Loma Linda",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/adventist-gumbo/",
+  "crowd_rating": 3.77,
+  "comfort_of": "gumbo",
+  "health_score": 90,
+  "comfort_score": 71,
+  "active_min": 27,
+  "effort_min": 55,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "many vegetables",
+   "whole grain",
+   "olive oil"
+  ],
+  "health_warn": [
+   "refined starch"
+  ],
+  "key_ingredients": [
+   "black-eyed",
+   "spinach",
+   "brown rice",
+   "pepper",
+   "celery",
+   "corn",
+   "pea",
+   "okra"
+  ]
+ },
+ {
+  "slug": "adventist-vegetable-soup",
+  "name": "Big-Batch Adventist Vegetable Soup",
+  "region": "Loma Linda",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/adventist-vegetable-soup/",
+  "crowd_rating": 3.71,
+  "comfort_of": null,
+  "health_score": 90,
+  "comfort_score": 71,
+  "active_min": 20,
+  "effort_min": 73,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables",
+   "whole grain",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "lentil",
+   "brown rice",
+   "carrot",
+   "celery",
+   "pepper",
+   "potatoe",
+   "orange"
+  ]
+ },
+ {
+  "slug": "baked-ikarian-chick-peas",
+  "name": "Baked Ikarian Chickpeas",
+  "region": "Ikaria",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/baked-ikarian-chick-peas/",
+  "crowd_rating": 3.71,
+  "comfort_of": null,
+  "health_score": 74,
+  "comfort_score": 25,
+  "active_min": 17,
+  "effort_min": 517,
+  "dishes": 1,
+  "make_ahead": true,
+  "health_why": [
+   "legumes",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "chickpea",
+   "zucchini",
+   "carrot"
+  ]
+ },
+ {
+  "slug": "black-bean-soup",
+  "name": "Black Bean Soup",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/black-bean-soup/",
+  "crowd_rating": 3.66,
+  "comfort_of": "chili",
+  "health_score": 71,
+  "comfort_score": 40,
+  "active_min": 19,
+  "effort_min": 240,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [
+   "added sugar"
+  ],
+  "key_ingredients": [
+   "bean",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "blue-zones-sardinian-spinach-with-pecorino-cheese",
+  "name": "Blue Zones Sardinian Spinach with Pecorino Cheese",
+  "region": "Sardinia",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/blue-zones-sardinian-spinach-with-pecorino-cheese/",
+  "crowd_rating": 3.82,
+  "comfort_of": "creamed spinach",
+  "health_score": 54,
+  "comfort_score": 58,
+  "active_min": 20,
+  "effort_min": 27,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "greens or crucifers",
+   "olive oil"
+  ],
+  "health_warn": [
+   "dairy fat"
+  ],
+  "key_ingredients": [
+   "spinach",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "blueberry-corn-cakes-recipe",
+  "name": "Blueberry Corn Cakes",
+  "region": "Nicoya",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/blueberry-corn-cakes-recipe/",
+  "crowd_rating": 3.68,
+  "comfort_of": "pancakes",
+  "health_score": 42,
+  "comfort_score": 58,
+  "active_min": 14,
+  "effort_min": 25,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [],
+  "health_warn": [
+   "added sugar"
+  ],
+  "key_ingredients": [
+   "blueberrie"
+  ]
+ },
+ {
+  "slug": "broccoli-and-cashew-cream-soup",
+  "name": "Broccoli and Cashew Cream Soup",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/broccoli-and-cashew-cream-soup/",
+  "crowd_rating": 3.77,
+  "comfort_of": "broccoli cheddar soup",
+  "health_score": 83,
+  "comfort_score": 40,
+  "active_min": 21,
+  "effort_min": 546,
+  "dishes": 3,
+  "make_ahead": true,
+  "health_why": [
+   "greens or crucifers",
+   "many vegetables",
+   "nuts or seeds",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "fennel",
+   "broccoli",
+   "cashew",
+   "celery",
+   "carrot",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "cantonese-tofu-recipe-with-black-beans",
+  "name": "Cantonese-Style Tofu in Black Bean Sauce",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/cantonese-tofu-recipe-with-black-beans/",
+  "crowd_rating": 3.73,
+  "comfort_of": null,
+  "health_score": 70,
+  "comfort_score": 56,
+  "active_min": 20,
+  "effort_min": 85,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables",
+   "nuts or seeds",
+   "olive oil"
+  ],
+  "health_warn": [
+   "added sugar",
+   "pan-fried"
+  ],
+  "key_ingredients": [
+   "tofu",
+   "bean",
+   "sesame",
+   "pepper",
+   "pea"
+  ]
+ },
+ {
+  "slug": "carrot-cake-overnight-oats",
+  "name": "Carrot Cake Overnight Oats",
+  "region": "Loma Linda",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/carrot-cake-overnight-oats/",
+  "crowd_rating": 3.64,
+  "comfort_of": "carrot cake",
+  "health_score": 53,
+  "comfort_score": 58,
+  "active_min": 16,
+  "effort_min": 496,
+  "dishes": 1,
+  "make_ahead": true,
+  "health_why": [
+   "whole grain",
+   "nuts or seeds"
+  ],
+  "health_warn": [
+   "added sugar"
+  ],
+  "key_ingredients": [
+   "oat",
+   "walnut",
+   "almond",
+   "carrot"
+  ]
+ },
+ {
+  "slug": "chili-linguini-with-cavolo-nero",
+  "name": "Chili Linguini with Cavolo Nero",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/chili-linguini-with-cavolo-nero/",
+  "crowd_rating": null,
+  "comfort_of": "spaghetti night",
+  "health_score": 61,
+  "comfort_score": 73,
+  "active_min": 15,
+  "effort_min": 25,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "greens or crucifers",
+   "olive oil"
+  ],
+  "health_warn": [
+   "dairy fat",
+   "refined starch"
+  ],
+  "key_ingredients": [
+   "cavolo",
+   "kale",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "coconut-curry-tofu",
+  "name": "Coconut Curry Tofu",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/coconut-curry-tofu/",
+  "crowd_rating": 3.45,
+  "comfort_of": "takeout curry",
+  "health_score": 80,
+  "comfort_score": 65,
+  "active_min": 22,
+  "effort_min": 22,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "tofu",
+   "pepper",
+   "potato",
+   "sweet potatoe",
+   "carrot"
+  ]
+ },
+ {
+  "slug": "costa-rican-casado-with-cashew-cheese",
+  "name": "Costa Rican Casado with Cashew “Cheese”",
+  "region": "Nicoya",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/costa-rican-casado-with-cashew-cheese/",
+  "crowd_rating": 3.3,
+  "comfort_of": "a cheesy plate",
+  "health_score": 98,
+  "comfort_score": 56,
+  "active_min": 18,
+  "effort_min": 63,
+  "dishes": 3,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "many vegetables",
+   "whole grain",
+   "nuts or seeds"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bean",
+   "green",
+   "brown rice",
+   "cashew",
+   "pepper",
+   "avocado"
+  ]
+ },
+ {
+  "slug": "cream-of-pumpkin-soup",
+  "name": "Cream of Pumpkin Soup",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/cream-of-pumpkin-soup/",
+  "crowd_rating": 3.79,
+  "comfort_of": null,
+  "health_score": 48,
+  "comfort_score": 40,
+  "active_min": 14,
+  "effort_min": 48,
+  "dishes": 4,
+  "make_ahead": false,
+  "health_why": [],
+  "health_warn": [
+   "seed oil (swap: olive oil)"
+  ],
+  "key_ingredients": [
+   "squash",
+   "leek"
+  ]
+ },
+ {
+  "slug": "creamy-squash-and-bean-soup",
+  "name": "Creamy Squash and Bean Soup",
+  "region": "Nicoya",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/creamy-squash-and-bean-soup/",
+  "crowd_rating": 3.77,
+  "comfort_of": null,
+  "health_score": 69,
+  "comfort_score": 40,
+  "active_min": 11,
+  "effort_min": 11,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bean",
+   "tofu",
+   "squash",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "feel-better-noodle-soup",
+  "name": "Feel Better Noodle Soup",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/feel-better-noodle-soup/",
+  "crowd_rating": 3.7,
+  "comfort_of": "chicken noodle soup",
+  "health_score": 65,
+  "comfort_score": 65,
+  "active_min": 14,
+  "effort_min": 39,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [
+   "refined starch"
+  ],
+  "key_ingredients": [
+   "leek",
+   "carrot",
+   "celery",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "greek-spinach-pie",
+  "name": "Greek Spinach Pie",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/greek-spinach-pie/",
+  "crowd_rating": 3.83,
+  "comfort_of": "spanakopita",
+  "health_score": 64,
+  "comfort_score": 58,
+  "active_min": 25,
+  "effort_min": 70,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "greens or crucifers",
+   "whole grain",
+   "olive oil"
+  ],
+  "health_warn": [
+   "dairy fat"
+  ],
+  "key_ingredients": [
+   "spinach",
+   "whole-wheat"
+  ]
+ },
+ {
+  "slug": "hearts-of-palm-ceviche",
+  "name": "Hearts of Palm Ceviche",
+  "region": "Nicoya",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/hearts-of-palm-ceviche/",
+  "crowd_rating": 3.9,
+  "comfort_of": null,
+  "health_score": 59,
+  "comfort_score": 13,
+  "active_min": 11,
+  "effort_min": 11,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "many vegetables"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "hearts of palm",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "iced-banapple-turmeric-smoothie",
+  "name": "Iced Banapple Turmeric Smoothie",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/iced-banapple-turmeric-smoothie/",
+  "crowd_rating": 3.41,
+  "comfort_of": null,
+  "health_score": 53,
+  "comfort_score": 21,
+  "active_min": 7,
+  "effort_min": 7,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [],
+  "health_warn": [],
+  "key_ingredients": [
+   "banana",
+   "apple"
+  ]
+ },
+ {
+  "slug": "ikarian-longevity-bowl-with-lentils-greens-grains",
+  "name": "Ikarian-Inspired Longevity Bowl with Lentils, Grains & Greens",
+  "region": "Ikaria",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/ikarian-longevity-bowl-with-lentils-greens-grains/",
+  "crowd_rating": 2.95,
+  "comfort_of": null,
+  "health_score": 98,
+  "comfort_score": 25,
+  "active_min": 18,
+  "effort_min": 48,
+  "dishes": 3,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "whole grain",
+   "nuts or seeds",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "lentil",
+   "chickpea",
+   "spinach",
+   "green",
+   "barley",
+   "farro",
+   "walnut",
+   "almond"
+  ]
+ },
+ {
+  "slug": "ikarian-longevity-stew-with-black-eyed-peas-recipe",
+  "name": "Ikarian Longevity Stew With Black Eyed Peas",
+  "region": "Ikaria",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/ikarian-longevity-stew-with-black-eyed-peas-recipe/",
+  "crowd_rating": null,
+  "comfort_of": null,
+  "health_score": 70,
+  "comfort_score": 40,
+  "active_min": 15,
+  "effort_min": 67,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "greens or crucifers",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "fennel",
+   "pea",
+   "tomato"
+  ]
+ },
+ {
+  "slug": "ikarian-stuffed-eggplant-imam-bayildi",
+  "name": "Ikarian Stuffed Eggplant (Imam Bayildi)",
+  "region": "Ikaria",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/ikarian-stuffed-eggplant-imam-bayildi/",
+  "crowd_rating": 3.46,
+  "comfort_of": null,
+  "health_score": 66,
+  "comfort_score": 50,
+  "active_min": 16,
+  "effort_min": 64,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "tomatoe",
+   "potato",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "ikarian-tabouli-salad",
+  "name": "Ikarian Tabouli Salad",
+  "region": "Ikaria",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/ikarian-tabouli-salad/",
+  "crowd_rating": 3.75,
+  "comfort_of": null,
+  "health_score": 68,
+  "comfort_score": 13,
+  "active_min": 10,
+  "effort_min": 10,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "whole grain",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bulgur",
+   "tomatoe",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "ikarian-veggie-terrine-with-herbs-and-lemon",
+  "name": "Ikarian Veggie Terrine with Herbs and Lemon",
+  "region": "Ikaria",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/ikarian-veggie-terrine-with-herbs-and-lemon/",
+  "crowd_rating": 3.67,
+  "comfort_of": null,
+  "health_score": 77,
+  "comfort_score": 25,
+  "active_min": 17,
+  "effort_min": 77,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "split pea",
+   "pea",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "kabocha-squash-soba-noodle-bowl",
+  "name": "Kabocha Squash Soba Noodle Bowl",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/kabocha-squash-soba-noodle-bowl/",
+  "crowd_rating": 4.29,
+  "comfort_of": null,
+  "health_score": 61,
+  "comfort_score": 58,
+  "active_min": 22,
+  "effort_min": 52,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "greens or crucifers",
+   "whole grain",
+   "nuts or seeds"
+  ],
+  "health_warn": [
+   "added sugar",
+   "refined starch"
+  ],
+  "key_ingredients": [
+   "spinach",
+   "buckwheat",
+   "sesame",
+   "tahini",
+   "squash",
+   "kabocha",
+   "orange"
+  ]
+ },
+ {
+  "slug": "kitchari-recipe",
+  "name": "Kitchari",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/kitchari-recipe/",
+  "crowd_rating": 3.74,
+  "comfort_of": "mac and cheese night",
+  "health_score": 77,
+  "comfort_score": 54,
+  "active_min": 18,
+  "effort_min": 63,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "whole grain"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bean",
+   "brown rice"
+  ]
+ },
+ {
+  "slug": "lentil-soup-ikaria-sardinia",
+  "name": "Lentil Soup",
+  "region": "Sardinia",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/lentil-soup-ikaria-sardinia/",
+  "crowd_rating": 3.76,
+  "comfort_of": null,
+  "health_score": 72,
+  "comfort_score": 40,
+  "active_min": 11,
+  "effort_min": 16,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "lentil",
+   "tomatoe",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "mageirio-ikarian-chunky-vegetable-stew",
+  "name": "Mageirio – Ikarian Chunky Vegetable Stew",
+  "region": "Ikaria",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/mageirio-ikarian-chunky-vegetable-stew/",
+  "crowd_rating": 3.82,
+  "comfort_of": null,
+  "health_score": 78,
+  "comfort_score": 65,
+  "active_min": 16,
+  "effort_min": 69,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bean",
+   "potatoe",
+   "zucchini",
+   "tomatoe",
+   "corn",
+   "eggplant",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "maple-roasted-pumpkin-with-farro",
+  "name": "Maple Roasted Pumpkin with Farro",
+  "region": "Ikaria",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/maple-roasted-pumpkin-with-farro/",
+  "crowd_rating": null,
+  "comfort_of": null,
+  "health_score": 76,
+  "comfort_score": 33,
+  "active_min": 37,
+  "effort_min": 95,
+  "dishes": 3,
+  "make_ahead": false,
+  "health_why": [
+   "greens or crucifers",
+   "many vegetables",
+   "whole grain",
+   "nuts or seeds",
+   "olive oil"
+  ],
+  "health_warn": [
+   "added sugar"
+  ],
+  "key_ingredients": [
+   "spinach",
+   "farro",
+   "pistachio",
+   "pumpkin",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "minestrone-with-fennel-and-wild-garlic",
+  "name": "Minestrone with Fennel and Wild Garlic",
+  "region": "Sardinia",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/minestrone-with-fennel-and-wild-garlic/",
+  "crowd_rating": 3.81,
+  "comfort_of": null,
+  "health_score": 83,
+  "comfort_score": 65,
+  "active_min": 26,
+  "effort_min": 720,
+  "dishes": 1,
+  "make_ahead": true,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "many vegetables"
+  ],
+  "health_warn": [
+   "refined starch"
+  ],
+  "key_ingredients": [
+   "bean",
+   "chickpea",
+   "fava",
+   "lentil",
+   "chard",
+   "fennel",
+   "potatoe",
+   "beet"
+  ]
+ },
+ {
+  "slug": "miso-soup-recipe-vegetables",
+  "name": "Miso Soup with Vegetables",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/miso-soup-recipe-vegetables/",
+  "crowd_rating": 3.73,
+  "comfort_of": null,
+  "health_score": 75,
+  "comfort_score": 46,
+  "active_min": 12,
+  "effort_min": 17,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "nuts or seeds"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "miso",
+   "tofu",
+   "sesame",
+   "shiitake",
+   "mushroom"
+  ]
+ },
+ {
+  "slug": "nicoyan-chunky-vegetable-soup",
+  "name": "Nicoyan Chunky Vegetable Soup (Sopa de Yuca)",
+  "region": "Nicoya",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/nicoyan-chunky-vegetable-soup/",
+  "crowd_rating": 3.98,
+  "comfort_of": null,
+  "health_score": 64,
+  "comfort_score": 65,
+  "active_min": 16,
+  "effort_min": 60,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "squash",
+   "zucchini",
+   "potatoe",
+   "carrot",
+   "pepper",
+   "celery"
+  ]
+ },
+ {
+  "slug": "okinawa-pumpkin",
+  "name": "Okinawa Pumpkin",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/okinawa-pumpkin/",
+  "crowd_rating": 3.67,
+  "comfort_of": null,
+  "health_score": 57,
+  "comfort_score": 25,
+  "active_min": 7,
+  "effort_min": 32,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "many vegetables"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "pumpkin",
+   "kabocha",
+   "squash",
+   "mushroom"
+  ]
+ },
+ {
+  "slug": "okinawan-cream-of-mushroom-soup",
+  "name": "Okinawan Cream of Mushroom Soup",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/okinawan-cream-of-mushroom-soup/",
+  "crowd_rating": 3.7,
+  "comfort_of": "cream of mushroom soup",
+  "health_score": 63,
+  "comfort_score": 40,
+  "active_min": 15,
+  "effort_min": 24,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables"
+  ],
+  "health_warn": [
+   "seed oil (swap: olive oil)"
+  ],
+  "key_ingredients": [
+   "miso",
+   "leek",
+   "shiitake",
+   "mushroom"
+  ]
+ },
+ {
+  "slug": "okinawan-rice-bean-sprouts",
+  "name": "Okinawan Rice and Bean Sprouts",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/okinawan-rice-bean-sprouts/",
+  "crowd_rating": 3.71,
+  "comfort_of": null,
+  "health_score": 79,
+  "comfort_score": 31,
+  "active_min": 13,
+  "effort_min": 45,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "whole grain",
+   "nuts or seeds"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bean",
+   "brown rice",
+   "sesame",
+   "bean sprout"
+  ]
+ },
+ {
+  "slug": "one-skillet-tuscan-beans",
+  "name": "One-Skillet Tuscan Beans",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/one-skillet-tuscan-beans/",
+  "crowd_rating": 3.96,
+  "comfort_of": "baked beans",
+  "health_score": 82,
+  "comfort_score": 56,
+  "active_min": 17,
+  "effort_min": 28,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [
+   "refined starch"
+  ],
+  "key_ingredients": [
+   "chickpea",
+   "bean",
+   "spinach",
+   "tomatoe",
+   "tomato",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "panchitas-gallo-pinto",
+  "name": "Panchita’s Gallo Pinto",
+  "region": "Nicoya",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/panchitas-gallo-pinto/",
+  "crowd_rating": 3.82,
+  "comfort_of": "rice and beans takeout",
+  "health_score": 82,
+  "comfort_score": 31,
+  "active_min": 14,
+  "effort_min": 19,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "whole grain",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bean",
+   "brown rice",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "potato-leek-soup",
+  "name": "Potato Leek Soup",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/potato-leek-soup/",
+  "crowd_rating": 3.81,
+  "comfort_of": "loaded potato soup",
+  "health_score": 61,
+  "comfort_score": 65,
+  "active_min": 15,
+  "effort_min": 53,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "leek",
+   "potatoe",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "sardinia-minestrone",
+  "name": "Sardinia Minestrone",
+  "region": "Sardinia",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/sardinia-minestrone/",
+  "crowd_rating": null,
+  "comfort_of": null,
+  "health_score": 76,
+  "comfort_score": 73,
+  "active_min": 23,
+  "effort_min": 720,
+  "dishes": 2,
+  "make_ahead": true,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [
+   "dairy fat",
+   "refined starch"
+  ],
+  "key_ingredients": [
+   "fava",
+   "bean",
+   "chickpea",
+   "fennel",
+   "carrot",
+   "celery",
+   "tomatoe",
+   "potatoe"
+  ]
+ },
+ {
+  "slug": "sardinian-pasta-fagioli",
+  "name": "Sardinian Pasta Fagioli",
+  "region": "Sardinia",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/sardinian-pasta-fagioli/",
+  "crowd_rating": 3.73,
+  "comfort_of": "a big bowl of pasta",
+  "health_score": 61,
+  "comfort_score": 73,
+  "active_min": 19,
+  "effort_min": 720,
+  "dishes": 1,
+  "make_ahead": true,
+  "health_why": [
+   "legumes",
+   "many vegetables"
+  ],
+  "health_warn": [
+   "dairy fat",
+   "refined starch"
+  ],
+  "key_ingredients": [
+   "bean",
+   "celery",
+   "zucchini",
+   "tomatoe",
+   "pepper"
+  ]
+ },
+ {
+  "slug": "simple-steamed-purple-sweet-potatoes",
+  "name": "Simple Steamed Purple Sweet Potatoes",
+  "region": "Okinawa",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/simple-steamed-purple-sweet-potatoes/",
+  "crowd_rating": 3.84,
+  "comfort_of": null,
+  "health_score": 48,
+  "comfort_score": 50,
+  "active_min": 6,
+  "effort_min": 25,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [],
+  "health_warn": [],
+  "key_ingredients": [
+   "sweet potatoe"
+  ]
+ },
+ {
+  "slug": "sweet-pumpkin-fritters",
+  "name": "Sweet Pumpkin Fritters",
+  "region": "Sardinia",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/sweet-pumpkin-fritters/",
+  "crowd_rating": 3.71,
+  "comfort_of": "fried dough",
+  "health_score": 27,
+  "comfort_score": 50,
+  "active_min": 16,
+  "effort_min": 19,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [],
+  "health_warn": [
+   "added sugar",
+   "seed oil (swap: olive oil)",
+   "pan-fried"
+  ],
+  "key_ingredients": [
+   "pumpkin"
+  ]
+ },
+ {
+  "slug": "teriyaki-tofu-don",
+  "name": "Teriyaki Tofu Don",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/teriyaki-tofu-don/",
+  "crowd_rating": 3.71,
+  "comfort_of": "a teriyaki bowl",
+  "health_score": 55,
+  "comfort_score": 56,
+  "active_min": 27,
+  "effort_min": 37,
+  "dishes": 3,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "nuts or seeds"
+  ],
+  "health_warn": [
+   "added sugar",
+   "seed oil (swap: olive oil)"
+  ],
+  "key_ingredients": [
+   "tofu",
+   "sesame",
+   "potato"
+  ]
+ },
+ {
+  "slug": "tofu-shakshuka",
+  "name": "Tofu Shakshuka",
+  "region": "general",
+  "source": "bluezones.com",
+  "url": "https://www.bluezones.com/recipe/tofu-shakshuka/",
+  "crowd_rating": 3.52,
+  "comfort_of": "eggs in tomato sauce",
+  "health_score": 84,
+  "comfort_score": 50,
+  "active_min": 20,
+  "effort_min": 45,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "tofu",
+   "pepper",
+   "tomato",
+   "tomatoe"
+  ]
+ },
+ {
+  "slug": "bp-super-veggie",
+  "name": "Super Veggie bowl (Blueprint-style)",
+  "region": "Blueprint",
+  "source": "blueprint-rules",
+  "url": "https://blueprint.bryanjohnson.com/",
+  "crowd_rating": null,
+  "comfort_of": null,
+  "health_score": 98,
+  "comfort_score": 25,
+  "active_min": 14,
+  "effort_min": 22,
+  "dishes": 3,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "many vegetables",
+   "nuts or seeds",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "lentil",
+   "broccoli",
+   "cauliflower",
+   "hemp",
+   "shiitake",
+   "mushroom"
+  ]
+ },
+ {
+  "slug": "bp-nutty-pudding",
+  "name": "Nutty Pudding (Blueprint-style)",
+  "region": "Blueprint",
+  "source": "blueprint-rules",
+  "url": "https://blueprint.bryanjohnson.com/",
+  "crowd_rating": null,
+  "comfort_of": "a dessert pudding",
+  "health_score": 61,
+  "comfort_score": 58,
+  "active_min": 12,
+  "effort_min": 12,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "nuts or seeds"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "macadamia",
+   "walnut",
+   "flaxseed",
+   "chia",
+   "blueberrie",
+   "cherrie",
+   "pomegranate"
+  ]
+ },
+ {
+  "slug": "bp-lentil-shepherds-pie",
+  "name": "Lentil shepherd's pie with sweet potato (Blueprint-style)",
+  "region": "Blueprint",
+  "source": "blueprint-rules",
+  "url": "https://blueprint.bryanjohnson.com/",
+  "crowd_rating": null,
+  "comfort_of": "shepherd's pie",
+  "health_score": 80,
+  "comfort_score": 50,
+  "active_min": 15,
+  "effort_min": 70,
+  "dishes": 3,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "lentil",
+   "carrot",
+   "celery",
+   "mushroom",
+   "tomato",
+   "sweet potatoe"
+  ]
+ },
+ {
+  "slug": "bp-chickpea-greens-traybake",
+  "name": "Chickpea, kale and squash tray bake (Blueprint-style)",
+  "region": "Blueprint",
+  "source": "blueprint-rules",
+  "url": "https://blueprint.bryanjohnson.com/",
+  "crowd_rating": null,
+  "comfort_of": null,
+  "health_score": 89,
+  "comfort_score": 25,
+  "active_min": 13,
+  "effort_min": 43,
+  "dishes": 2,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "many vegetables",
+   "nuts or seeds",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "chickpea",
+   "kale",
+   "walnut",
+   "squash"
+  ]
+ },
+ {
+  "slug": "bp-black-bean-cauli-rice",
+  "name": "Black beans on cauliflower rice with avocado (Blueprint-style)",
+  "region": "Blueprint",
+  "source": "blueprint-rules",
+  "url": "https://blueprint.bryanjohnson.com/",
+  "crowd_rating": null,
+  "comfort_of": null,
+  "health_score": 86,
+  "comfort_score": 31,
+  "active_min": 11,
+  "effort_min": 16,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "many vegetables",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "bean",
+   "cauliflower",
+   "avocado",
+   "tomatoe"
+  ]
+ },
+ {
+  "slug": "bp-berry-walnut-greens",
+  "name": "Greens, berries and walnut salad with lentils (Blueprint-style)",
+  "region": "Blueprint",
+  "source": "blueprint-rules",
+  "url": "https://blueprint.bryanjohnson.com/",
+  "crowd_rating": null,
+  "comfort_of": null,
+  "health_score": 91,
+  "comfort_score": 13,
+  "active_min": 9,
+  "effort_min": 9,
+  "dishes": 1,
+  "make_ahead": false,
+  "health_why": [
+   "legumes",
+   "greens or crucifers",
+   "nuts or seeds",
+   "olive oil"
+  ],
+  "health_warn": [],
+  "key_ingredients": [
+   "lentil",
+   "arugula",
+   "spinach",
+   "walnut",
+   "pumpkin seed",
+   "blueberrie",
+   "pumpkin"
+  ]
+ }
+]

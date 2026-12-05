@@ -43,13 +43,15 @@ STATE_KEYS = {
     "habit_week": ("running", "not running"),
     "habit_today": ("Done", "No", "Skipped", "unlogged"),
     "priority_hold": (True,),
+    "meal": ("idea ready", "off"),
 }
 
 # How each ``because`` names a label (the words it cites, never a number).
 LABEL_WORDS = {"asleep": "asleep", "quiet": "quiet", "focus_block": "focus block", "mode": "mode",
                "post_wake_peak": "post-wake peak", "peak_ask": "peak ask", "window": "window", "anki": "Anki",
                "palace": "memory palace link",
-               "habit_week": "habit week", "habit_today": "today", "priority_hold": "priority"}
+               "habit_week": "habit week", "habit_today": "today", "priority_hold": "priority",
+               "meal": "meal engine"}
 
 # The rule table, in order. ``when``: label name -> the values that satisfy it (all must hold).
 RULES = (
@@ -75,6 +77,11 @@ RULES = (
     {"id": "habit-checkin", "when": {"habit_week": ("running",), "habit_today": ("unlogged",)},
      "action": "answer today's habit check-in",
      "because": "a habit week is running and today has no answer yet: one tap answers it"},
+    # Last: only when nothing above fits. "idea ready" is set only when the person turned the meal engine on
+    # (config meal_engine) and meal.pick found one outside the wind-down window; the tool adds the words-only
+    # meal line (meal.meal_line) beside the action.
+    {"id": "meal-idea", "when": {"meal": ("idea ready",)}, "action": "one meal idea",
+     "because": "the meal engine is on and one meal fits the current window and effort: an idea only"},
 )
 
 ACTIONS = tuple(dict.fromkeys([NO_SUGGESTION] + [r["action"] for r in RULES]))   # every answer propose gives
@@ -127,7 +134,7 @@ def propose(state: Any, priorities=None, habit_layer=None) -> dict:
             order = priorities['order']
             candidate = next((rule['id'] for rule in RULES if _matches(rule, state)), None)
             layer = {'anki-trough': 'learning-flow', 'palace-trough': 'learning-flow',
-                     'habit-checkin': habit_layer}.get(candidate)
+                     'habit-checkin': habit_layer, 'meal-idea': 'nutrition'}.get(candidate)
             if layer not in order or order.index(layer) > order.index(root['id']):
                 state = dict(state, priority_hold=True)
         for rule in RULES:

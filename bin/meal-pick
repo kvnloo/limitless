@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""meal-pick: the top meals for three sliders, each with its reasons. Deterministic; reads only.
+
+    meal-pick --lazy L --health H --comfort C [--recent slug,slug] [--from-limitless] [--mealie URL]
+              [--corpus PATH] [-n N] [--json]
+
+--lazy     0-100, how little effort you want now (hard budget on hands-on minutes, total minutes, dishes).
+           Omitted with --from-limitless: the default comes from limitless labels (trough, sleep debt, naps).
+--health   0-100, weight on the health score against taste.
+--comfort  0-100, comfort <-> goal. From 60 up only healthier takes on comfort dishes are shown.
+--recent   recipe slugs eaten lately, newest first (variety: recent regions and ingredients lose points).
+--mealie   read the corpus from a Mealie server (token in $MEALIE_TOKEN) instead of the bundled file.
+
+Nothing is written, sent or logged; no intake is recorded.
+"""
+import argparse
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from limitless import meal  # noqa: E402
+
+NUM = ("health_score", "comfort_score", "active_min", "effort_min", "dishes")
+
+
+def from_mealie(url: str, token: str) -> list:
+    """Corpus rows from Mealie: every recipe tagged source:*, its numbers read back from the recipe extras."""
+    def get(path):
+        req = urllib.request.Request(url.rstrip("/") + path, headers={"Authorization": f"Bearer {token}"})
+        return json.loads(urllib.request.urlopen(req, timeout=20).read())
+    rows, page = [], 1
+    while True:
+        data = get(f"/api/recipes?page={page}&perPage=100")
+        for item in data["items"]:
+            ex = get(f"/api/recipes/{item['slug']}").get("extras") or {}
+            if "meal_engine" not in ex:
+                continue
+            row = json.loads(ex["meal_engine"])
+            row["slug"] = row.get("slug") or item["slug"]
+            rows.append(row)
+        if page >= data.get("total_pages", 1):
+            return rows
+        page += 1
+
+
+def limitless_labels() -> dict:
+    """window, sleep_debt and naps labels from limitless (read-only); any failure leaves that label unknown."""
+    from datetime import date
+    import time
+    from limitless import tools
+    from limitless.state_reader import StateReader, state_dir
+    reader, now = StateReader(state_dir()), time.time()
+    out = {}
+    for key, fn in (("window", lambda: tools.window(reader, now)),
+                    ("sleep_debt", lambda: tools.sleep_debt(reader, now, date.today())),
+                    ("naps", lambda: tools.naps(reader, now, date.today()))):
+        try:
+            env = fn()
+            lab = (env.get("label") or {}).get("label") if isinstance(env.get("label"), dict) else None
+            val = env.get("value")
+            if key == "window":
+                lab = (val or {}).get("class") if isinstance(val, dict) else val
+            out[key] = lab
+        except Exception:  # noqa: BLE001 - one unreadable input is unknown
+            out[key] = None
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lazy", type=int)
+    ap.add_argument("--health", type=int, default=70)
+    ap.add_argument("--comfort", type=int, default=30)
+    ap.add_argument("--recent", default="")
+    ap.add_argument("--from-limitless", action="store_true")
+    ap.add_argument("--window", choices=("peak", "trough", "anytime", "wind_down"))
+    ap.add_argument("--corpus")
+    ap.add_argument("--mealie")
+    ap.add_argument("-n", type=int, default=meal.TOP_N)
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    if a.mealie:
+        corpus = from_mealie(a.mealie, os.environ.get("MEALIE_TOKEN", ""))
+        src = f"mealie {a.mealie} ({len(corpus)} recipes)"
+    else:
+        corpus = meal.load_corpus(a.corpus)
+        src = f"{a.corpus or meal.CORPUS_PATH.name} ({len(corpus)} recipes)"
+    lazy_why = None
+    window = a.window
+    if a.lazy is None:
+        labels = limitless_labels() if a.from_limitless else {}
+        d = meal.lazy_default(labels)
+        a.lazy, lazy_why = d["lazy"], d["because"]
+        window = window or labels.get("window")
+    recent = [s for s in a.recent.split(",") if s]
+    got = meal.pick(corpus, a.lazy, a.health, a.comfort, recent, a.n, window=window)
+    if a.json:
+        print(json.dumps(got, indent=1, ensure_ascii=False))
+        return 0
+    b = got["budget"]
+    print(f"meal-pick  lazy {a.lazy}  health {a.health}  comfort {a.comfort}"
+          f"{'  [comfort mode]' if got['comfort_mode'] else ''}   corpus: {src}")
+    if lazy_why:
+        print(f"  lazy default from limitless: {', '.join(lazy_why)}")
+    print(f"  budget: ≤{b['active_min']} min hands-on, ≤{b['effort_min']} min total, ≤{b['dishes']} dishes;"
+          f" health weight {got['weight_health']:.2f};"
+          f" dropped {got['dropped']['over effort budget']} over budget"
+          + (f", {got['dropped']['not a comfort swap']} not comfort swaps" if got['comfort_mode'] else ""))
+    if recent:
+        print(f"  recent: {', '.join(recent)}")
+    if got["note"]:
+        print("  " + got["note"])
+    for i, r in enumerate(got["top"], 1):
+        print(f"{i}. {r['name']}  [{r['score']}]")
+        for why in r["reasons"]:
+            print(f"     - {why}")
+    if not got["top"] and not got["note"]:
+        print("  nothing fits this budget; raise --lazy's budget (lower lazy) or loosen comfort")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
