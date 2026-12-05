@@ -24,7 +24,7 @@ def tracked():
 
 
 # Build/deploy config by exact file name; any other .json outside fixtures counts as data.
-CONFIG_JSON = {"package.json", "vercel.json"}
+CONFIG_JSON = {"package.json", "vercel.json", "app.json", "tsconfig.json"}   # app.json: Expo app config
 
 
 def is_data_file(rel):
@@ -48,7 +48,7 @@ class PublicHygiene(unittest.TestCase):
         self.assertEqual(hits, [], "\n".join(hits))
 
     def test_build_config_json_is_not_data(self):
-        for rel in ("site/package.json", "site/vercel.json", "package.json"):
+        for rel in ("site/package.json", "site/vercel.json", "package.json", "apps/form/app.json", "apps/form/tsconfig.json"):
             self.assertFalse(is_data_file(Path(rel)), rel)
 
     def test_other_json_outside_fixtures_is_data(self):

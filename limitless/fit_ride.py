@@ -248,9 +248,9 @@ def _instant(start) -> Optional[float]:
     return dt.timestamp() if dt.tzinfo is not None and dt.utcoffset() is not None else None
 
 
-def known_instants(rides_file) -> set:
-    """The start instants of the rows already in the rides file with this importer's source (what ride_rows
-    would dedupe a new row against). A missing or unreadable file is an empty set."""
+def known_instants(rides_file, source: str = SOURCE) -> set:
+    """The start instants of the rows already in the rides file with ``source`` (default this importer's; what
+    ride_rows would dedupe a new row against). A missing or unreadable file is an empty set."""
     try:
         text = Path(rides_file).read_text(errors="replace")
     except (OSError, TypeError, ValueError):
@@ -261,7 +261,7 @@ def known_instants(rides_file) -> set:
             r = json.loads(ln)
         except ValueError:
             continue
-        if isinstance(r, dict) and r.get("source") == SOURCE:
+        if isinstance(r, dict) and r.get("source") == source:
             at = _instant(r.get("start"))
             if at is not None:
                 out.add(at)
