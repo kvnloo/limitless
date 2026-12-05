@@ -19,6 +19,7 @@ from typing import Callable, Mapping, Optional
 
 from . import sleepmode
 from .envelope import envelope, missing
+from .hook_scope import unattended
 from .night_queue import iso as _iso
 from .state_reader import state_dir as _state_dir
 
@@ -28,6 +29,7 @@ AUTONOMOUS, NORMAL, UNKNOWN = "autonomous", "normal", "unknown"
 POLLER = "poller"
 LINE = ("Owner asleep: autonomous. Decide reversible steps yourself and don't ask; park material asks for the "
         "wake brief; work the night queue top-down.")
+CONTEXT = "[limitless] " + LINE   # the [name] header files the turn bytes under the limitless row (northstar)
 
 
 def state(got: Optional[list], now: float) -> str:
@@ -73,14 +75,18 @@ def tool(state_dir, now: float, env: Optional[Mapping[str, str]] = None) -> dict
 
 def make_pre_llm_call(env: Optional[Mapping[str, str]] = None,
                       clock: Callable[[], float] = time.time) -> Callable[..., Optional[dict]]:
-    """A pre_llm_call hook: ``{"context": LINE}`` on every turn while autonomous, else None. It governs all work,
-    so it is not domain-scoped (hook_scope.py). Never raises: a broken file is no line."""
+    """A pre_llm_call hook: ``{"context": CONTEXT}`` (``[limitless] `` + LINE) on every interactive turn while
+    autonomous, else None. It governs all of Kevin's work, so it is not domain-scoped (hook_scope.py), but it is
+    for his sessions: background turns (cron / subagent / kanban / oneshot, ``hook_scope.unattended``) get None.
+    Never raises: a broken file is no line."""
 
     def pre_llm_call(**kwargs) -> Optional[dict]:
         e = os.environ if env is None else env
         try:
+            if unattended(kwargs.get("platform")):
+                return None
             if current(_state_dir(e), clock(), e)["state"] == AUTONOMOUS:
-                return {"context": LINE}
+                return {"context": CONTEXT}
         except Exception:  # noqa: BLE001 - a hook must never break the turn
             logger.debug("limitless: autonomy line skipped", exc_info=True)
         return None

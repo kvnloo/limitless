@@ -44,10 +44,11 @@ held) until the next row or until `sleepmode.NIGHT_H`, whichever comes first. Po
 | no file, unreadable, no valid row, or a row in the future | `unknown` |
 
 There is no state file of its own and no config, approval-mode or toolset change. While autonomous, every
-turn gets one line, in every domain (it is not scoped like the state card, `hook_scope.py`):
+interactive turn gets one line, in every domain (it is not domain-scoped like the state card, `hook_scope.py`),
+labeled `[limitless]`. Background turns (cron, subagent, kanban, oneshot: `hook_scope.unattended`) get none:
 
-> Owner asleep: autonomous. Decide reversible steps yourself and don't ask; park material asks for the wake
-> brief; work the night queue top-down.
+> [limitless] Owner asleep: autonomous. Decide reversible steps yourself and don't ask; park material asks for
+> the wake brief; work the night queue top-down.
 
 Material gates stay gated: money, secrets, sudo, deletes outside sandboxes, pushing to main and posting as
 the owner. They are parked once for the wake brief (kanban-park-not-loop) and never approved. A profile with
