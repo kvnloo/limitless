@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "state"
 CARD = ROOT / "tests" / "fixtures" / "scorecard" / "scorecard.md"
 NOW = 1894708800.0  # fixture clock
-TOOLS = ["limitless_anki", "limitless_app_candidates", "limitless_autonomy", "limitless_blocks", "limitless_body", "limitless_breathing", "limitless_capture", "limitless_card_view", "limitless_catchup", "limitless_delivery", "limitless_experiment", "limitless_explain_back", "limitless_feed_reflex", "limitless_flow_ledger", "limitless_flow_metrics", "limitless_focus_safe",
+TOOLS = ["limitless_anki", "limitless_app_candidates", "limitless_autonomy", "limitless_blocks", "limitless_body", "limitless_breathing", "limitless_capture", "limitless_card_view", "limitless_catchup", "limitless_delivery", "limitless_experiment", "limitless_explain_back", "limitless_feed_reflex", "limitless_feynman", "limitless_flow_ledger", "limitless_flow_metrics", "limitless_focus_safe",
          "limitless_habit", "limitless_habit_next", "limitless_ideas", "limitless_loop", "limitless_missed_brief", "limitless_naps", "limitless_night_queue", "limitless_outages", "limitless_overnight",
          "limitless_palace", "limitless_phase",          "limitless_presleep_hr", "limitless_priorities", "limitless_propose", "limitless_quiet", "limitless_result_tier", "limitless_rides", "limitless_schedule", "limitless_scorecard", "limitless_skill_tree", "limitless_sleep", "limitless_sleep_coverage", "limitless_sleep_debt", "limitless_state",
          "limitless_status", "limitless_uptime", "limitless_window"]

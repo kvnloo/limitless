@@ -1334,6 +1334,20 @@ def explain_back(reader: StateReader, now: float, raw: bool = False, env: Option
     return out
 
 
+def feynman(reader: StateReader, now: float, raw: bool = False, env: Optional[Mapping[str, str]] = None,
+            home: Optional[Path] = None) -> dict:
+    """limitless_feynman: this week's Feynman wake prompts and the open gaps (feynman.week), read-only.
+    A gap's words and a relearn prompt are T0: only with ``raw``. Nothing is written or sent."""
+    from . import feynman as _feynman, jobs as _jobs, jobs_runner as _jobs_runner
+    if not reader.exists():
+        return missing("the state dir does not exist")
+    wakes = _jobs.wake_times(_jobs_runner.events(reader, env=env, home=home), now)
+    w = _feynman.week(wakes, config(env, home), reader.captures(), now, raw)
+    out = envelope(w["value"], "self_report", (now - max(wakes)) / 3600 if wakes else None)
+    out["label"] = {"label": w["label"], "tier": "T1", "modality": "self_report"}
+    return out
+
+
 def palace(result) -> dict:
     """limitless_palace: whether the one memory palace offer fits now (palace.for_turn's result, which the plugin
     builds from the window the state card sees), read-only.

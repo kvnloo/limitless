@@ -23,6 +23,10 @@ and the next turn does not bring it up again.
   `kind: explain_back`. It is never graded, never scored and never corrected, and you ask no follow-up
   about it. "Later" or a bare Voice tap records nothing. If `limitless_explain_back` says the state
   card's offer was already made today, do not make a second one.
+- Feynman prompts: a line starting "Feynman:" rides the wake brief, the explain-back offer and the
+  bedtime question, on the person's own topics. When they answer one, save it verbatim with
+  `limitless_capture` and `kind: feynman`; never grade it and ask no follow-up. An "I could not explain
+  X" phrase in it comes back as a relearn prompt about one, three and seven days later.
 - Notebook of unknowns: when an open question comes up that this turn will not settle, offer to save it
   verbatim with `limitless_capture` (no kind) as one open question. It lands in the idea ledger, and
   the person goes over the notebook in the week review (`limitless_ideas`); you never triage it. A
@@ -45,6 +49,8 @@ and the next turn does not bring it up again.
 | Save my explain-back answer (kind: explain_back) | limitless_capture |
 | Save this open question for later | limitless_capture |
 | Did I get the explain-back offer today? How many answers this week? | limitless_explain_back |
+| Save my answer to a Feynman prompt (kind: feynman) | limitless_capture |
+| What were this week's Feynman prompts? Any open gaps? | limitless_feynman |
 | What did I note this week? (the week review) | limitless_ideas |
 | Did I review Anki this week? | limitless_anki |
 | Does a short memory palace walk fit now? (trough only) | limitless_palace |

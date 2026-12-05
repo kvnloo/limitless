@@ -18,7 +18,7 @@ from .envelope import envelope, missing
 
 MAX_CHARS = 4000
 FILE = "captures.jsonl"
-KINDS = ("explain_back", "miq_answer")
+KINDS = ("explain_back", "miq_answer", "feynman")
 
 
 def capture(state: Path, text: str, now: float, source: str = "hermes", kind=None, unknowns=None) -> dict:

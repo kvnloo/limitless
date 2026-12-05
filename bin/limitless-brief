@@ -33,8 +33,8 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from limitless import bedtime, brief_post, fit_ingest_job, jobs_runner, overnight  # noqa: E402
-from limitless.state_reader import state_dir  # noqa: E402
+from limitless import bedtime, brief_post, explain_back, feynman, fit_ingest_job, jobs_runner, overnight  # noqa: E402
+from limitless.state_reader import StateReader, state_dir  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("limitless_loop", os.path.expanduser("~/.local/lib/limitless_loop.py"))
 L = importlib.util.module_from_spec(spec)
@@ -148,6 +148,16 @@ def fit_rides_told(now):
         pass
 
 
+def feynman_line(now):
+    """This wake's Feynman prompt (feynman.for_event WAKE, keyed on the wake event), or "" with no wake."""
+    try:
+        reader = StateReader(state_dir())
+        wake = explain_back.wake_at(jobs_runner.events(reader), now)
+        return feynman.for_event(feynman.WAKE, wake, reader.path)
+    except Exception:  # noqa: BLE001 - a broken state dir must not stop the brief
+        return ""
+
+
 def notify(cfg, text, once=None):
     env = dict(os.environ, CIRCADIAN_CLASS=os.environ.get("CIRCADIAN_CLASS", "digest"))
     env.pop("KEVIN_PUSH_ONCE", None)          # the key is this wake's, never one left in the env
@@ -171,7 +181,7 @@ def main(argv):
     text = brief_post.finalize(out["notif"], brief_post.load_asks(ASKS), now, saved=saved_last_night(now),
                                overnight=landed_overnight(now), naps=naps_yesterday(now),
                                work=work_yesterday(now), outage=down, apps_set=done, fit_rides=rides,
-                               apps_ask=ask)
+                               feynman=feynman_line(now), apps_ask=ask)
     if sending:
         rc, msg = notify(cfg, text, once=wake_key(time.time()))
         if rc == 0 and down:

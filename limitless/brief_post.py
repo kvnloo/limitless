@@ -50,9 +50,10 @@ def saved_line(n) -> str | None:
 
 
 def finalize(text: str, asks: dict | None, now: float, saved: int = 0, overnight: str = "", naps: str = "",
-             work: str = "", outage: str = "", apps_ask: str = "", apps_set: str = "", fit_rides: str = "") -> str:
+             work: str = "", outage: str = "", apps_ask: str = "", apps_set: str = "", fit_rides: str = "",
+             feynman: str = "") -> str:
     lines = [scrub(text)] + [ln for ln in (asks_line(asks, now), saved_line(saved), scrub(overnight or ""),
                                            scrub(work or ""), scrub(naps or ""), scrub(outage or ""),
-                                           scrub(apps_set or ""), scrub(fit_rides or ""),
+                                           scrub(apps_set or ""), scrub(fit_rides or ""), scrub(feynman or ""),
                                            scrub(apps_ask or "")) if ln]
     return "\n".join(lines)
