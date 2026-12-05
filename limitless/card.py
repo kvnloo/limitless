@@ -66,6 +66,7 @@ from typing import Any, Callable, Mapping, Optional
 from . import anki as _anki, bedtime, explain_back as _explain_back, flow_week, modes, peak as _peak, phase as _phase
 from . import aw_desktop
 from . import missed_brief as _missed_brief
+from . import feynman as _feynman
 from . import palace as _palace
 from . import push_reach as _push_reach
 from . import labeler as _labeler
@@ -261,10 +262,14 @@ def _trough_state(reader: StateReader, now: float, win: dict, env: Optional[Mapp
 
 
 def explain_offer(reader: StateReader, now: float, win: dict, env: Optional[Mapping[str, str]] = None) -> tuple:
-    """explain_back.for_turn in the window anki_offer sees: ``(line or None, wake)``. Never raises."""
+    """explain_back.for_turn in the window anki_offer sees: ``(line or None, wake)``. An offer carries the
+    Feynman trough prompt (feynman.for_event TROUGH) on the line before it. Never raises."""
     try:
         line, wake = _explain_back.for_turn(reader, now, _trough_state(reader, now, win, env), env)
-        return line or None, wake
+        if not line:
+            return None, wake
+        feyn = _feynman.for_event(_feynman.TROUGH, wake, reader.path, env)
+        return (f"{feyn}\n{line}" if feyn else line), wake
     except Exception:  # noqa: BLE001 - a broken input must not break the card
         return None, None
 

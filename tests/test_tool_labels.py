@@ -80,7 +80,7 @@ class Handlers(unittest.TestCase):
                         "limitless_app_candidates",
                         "limitless_propose", "limitless_loop", "limitless_presleep_hr",
                         "limitless_schedule", "limitless_habit_next", "limitless_ideas", "limitless_card_view",
-                        "limitless_phase", "limitless_explain_back", "limitless_experiment",
+                        "limitless_phase", "limitless_explain_back", "limitless_experiment", "limitless_feynman",
                         "limitless_focus_safe", "limitless_skill_tree", "limitless_breathing",
                         "limitless_palace", "limitless_outages", "limitless_result_tier",
                         "limitless_delivery", "limitless_uptime", "limitless_missed_brief",

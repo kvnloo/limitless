@@ -1222,6 +1222,8 @@ OFF_WHEN = {
                             "no breathing link set (config wind_down_breathing_link)"),
     "limitless_palace": (lambda e: "why" in (e.get("value") or {}),
                          "no memory palace link set (config palace_link)"),
+    "limitless_feynman": (lambda e: (e.get("value") or {}).get("on") is False,
+                          "the Feynman prompts are off (config feynman_topics)"),
     "limitless_outages": (lambda e: (e.get("value") or {}).get("label") == "off",
                           "the input outage notice is off (config input_outage)"),
     "limitless_result_tier": (lambda e: (e.get("value") or {}).get("tool_globs") == "no globs",

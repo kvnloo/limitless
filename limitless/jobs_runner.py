@@ -102,6 +102,7 @@ from pathlib import Path
 from typing import Callable, Iterable, Mapping, NamedTuple, Optional
 
 from . import feed_reflex as _feed_reflex
+from . import feynman as _feynman
 from . import delivery_audit as _delivery, habit_catalogue, idea_ledger as _idea_ledger, prediction as _prediction
 from . import anki as _anki, aw_desktop, aw_reader, blocks as _blocks, body_calibration as _body_calibration, feeds_evidence, flow_ledger as _flow_ledger, \
     flow_metrics as _flow_metrics, flow_week, \
@@ -142,7 +143,8 @@ def body(spec: jobs.JobSpec, habit: Optional[dict] = None, phone: Optional[dict]
          overnight: str = "", rides_line: str = "", sleep_line: str = "", fragment: str = "",
          anki_line: str = "", target_days: Optional[int] = None, naps_line: str = "",
          wind_down_line: str = "", rule_line: str = "", presleep_line: str = "", ideas_line: str = "",
-         experiment_line: str = "", delivery_line: str = "", reflex_line: str = "", priority_line: str = "") -> str:
+         experiment_line: str = "", delivery_line: str = "", reflex_line: str = "", priority_line: str = "",
+         feynman_line: str = "") -> str:
     """The plain-words message for one job. The habit check-in names this week's habit; every body that asks
     (habit check-in, week review, MIQ) ends in its one_tap.choices_line, so one_tap.is_one_tap holds.
 
@@ -166,14 +168,15 @@ def body(spec: jobs.JobSpec, habit: Optional[dict] = None, phone: Optional[dict]
     when given, then ``Reply: Keep / Drop``: the rule only suggests, the reply decides. The first line's number
     stays the tapped one. The MIQ (wind-down) body is its question, then ``overnight`` (overnight.plan_for:
     what runs tonight, count words only) when given, then ``wind_down_line`` (miq_wind_down: one gentle
-    suggestion, digit-free) when given, then ``Reply: Yes / No / Later``.
+    suggestion, digit-free) when given, then ``feynman_line`` (feynman.for_event BEDTIME: one reflect or
+    re-solve prompt) when given, then ``Reply: Yes / No / Later``.
     Once this week's Done days reach the weekly target (weekly_target, ``target_days``: config
     ``habit_target_days``, wording only) the check-in says so on one line after its question; nothing is
     said before that, and No, Skip or no answer never shows.
     """
     target = weekly_target.for_habit(habit, synced, target_days or weekly_target.DEFAULT_TARGET_DAYS)
     if spec.name == jobs.MIQ.name:
-        return "\n".join(x for x in (_BODY[spec.name], overnight, wind_down_line,
+        return "\n".join(x for x in (_BODY[spec.name], overnight, wind_down_line, feynman_line,
                                       one_tap.choices_line(MIQ_ANSWERS)) if x)
     if spec.name == jobs.WEEK_REVIEW.name:
         return "\n".join(x for x in (jobs.week_review_text(habit, synced), weekly_target.review_line(target), priority_line,
@@ -1288,8 +1291,11 @@ def run_once(state_dir, now: float, push: Optional[Callable[[str, str], object]]
                 miq = spec.name == jobs.MIQ.name
                 plan = _overnight.plan_for(state_dir, now, env, home) if miq else ""
                 wind = miq_wind_down(p.evs, v.trigger_at, env, home, tz, state_dir=state_dir, now=now) if miq else ""
+                feyn = _gated("miq:feynman", _feynman.for_event(_feynman.BEDTIME, v.trigger_at, state_dir, env, home),
+                              env, home) if miq else ""
                 text = body(spec, p.habit, _phone(spec, v, p, state_dir, env, home), p.synced, overnight=plan,
-                            target_days=weekly_target.target_days(env, home), wind_down_line=wind)
+                            target_days=weekly_target.target_days(env, home), wind_down_line=wind,
+                            feynman_line=feyn)
                 ok, how = _push(push, spec.send_title, text, _key(spec, v, p.evs, tz, p.habit), why=v.reason)
             if ok:
                 entry = jobs.sent_entry(spec, v.trigger_at, now)
