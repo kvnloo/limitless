@@ -14,7 +14,7 @@ week is already below the line, only a pick at or above it fits: comfort is budg
 
 Recipe pool, first that works: Mealie (config meal_mealie_url and the token in $MEALIE_API_TOKEN or the file in
 config meal_mealie_token_file; cached in the state dir as meal-recipes.json), else the cache, else config
-meal_recipes_file (a JSON list), else the built-in pool (meal_pool.json: Blueprint, Blue Zones by region, plant
+meal_recipes_file (a JSON list), else the built-in pool (meal_pool.py: Blueprint, Blue Zones by region, plant
 comfort swaps). Taps land in meal-taps.jsonl in the state dir, only with the person's yes (confirm).
 
 Food only: Blueprint's meals, never its supplement stack. No amounts to take, no clinical advice, no clock times;
@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Callable, Iterable, Mapping, Optional
 
 from .envelope import envelope, missing
+from .meal_pool import POOL as BUILT_IN_POOL
 
 FLOOR_H = 0.35
 WEEK_MEAN_H = 0.75
@@ -42,7 +43,7 @@ RECENT_DAYS = 2             # a meal eaten this recently is skipped when anythin
 DAY_S = 86400.0
 TAPS_FILE = "meal-taps.jsonl"
 CACHE_FILE = "meal-recipes.json"
-POOL = Path(__file__).with_name("meal_pool.json")
+POOL = BUILT_IN_POOL  # built-in recipes (limitless/meal_pool.py); the public repo ships no data files
 ACTIONS = ("pick", "tap", "week")
 TAPS = ("ate", "swapped", "skipped")
 TAP_WEIGHT = {"ate": 1.0, "swapped": -0.5, "skipped": -0.2}
@@ -465,7 +466,7 @@ def pool(state_dir, cfg: Mapping, env: Mapping, now: float, opener: Callable = u
                 return rs, "recipes file", max(0.0, (now - p.stat().st_mtime) / 3600.0), note
         except (OSError, ValueError, TypeError):
             note = (note + "; " if note else "") + "recipes file not readable"
-    rs = [r for r in (normalize(x, "built-in") for x in json.loads(POOL.read_text(encoding="utf-8"))) if r]
+    rs = [r for r in (normalize(x, "built-in") for x in POOL) if r]
     return rs, "built-in pool", 0.0, note
 
 

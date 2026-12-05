@@ -123,14 +123,14 @@ class HealthProxy(unittest.TestCase):
         self.assertIsNone(meal.normalize({"name": "Mystery", "recipeIngredient": []}))
 
     def test_built_in_pool_is_blueprint_and_every_blue_zone(self):
-        rows = [meal.normalize(r, "built-in") for r in json.loads(meal.POOL.read_text())]
+        rows = [meal.normalize(r, "built-in") for r in meal.POOL]
         self.assertTrue(all(rows))
         regions = {r["region"] for r in rows}
         self.assertTrue({"blueprint", "nicoya", "ikaria", "sardinia", "okinawa", "loma-linda"} <= regions)
         self.assertTrue(all(0 <= r[k] <= 1 for r in rows for k in "HCE"))
 
     def test_no_supplement_in_the_pool(self):
-        text = meal.POOL.read_text().lower()
+        text = json.dumps(meal.POOL).lower()
         for word in ("supplement", "capsule", "pill", "mg ", "dose", "creatine", "nac ", "metformin"):
             self.assertNotIn(word, text)
 
@@ -214,19 +214,19 @@ class Tool(unittest.TestCase):
         out = self.run_tool({"action": "tap", "recipe": "Gallo pinto", "tap": "ate"})
         self.assertIsNone(out["value"])
         self.assertFalse((Path(self.d) / meal.TAPS_FILE).exists())
-        before = meal.taste(meal.normalize(json.loads(meal.POOL.read_text())[3], "built-in"), ({}, {}))
+        before = meal.taste(meal.normalize(meal.POOL[3], "built-in"), ({}, {}))
         out = self.run_tool({"action": "tap", "recipe": "Gallo pinto", "tap": "ate", "confirm": True})
         self.assertEqual(out["modality"], "self_report")
         self.assertEqual(oct((Path(self.d) / meal.TAPS_FILE).stat().st_mode & 0o777), "0o600")
         w = meal.taste_weights(meal.load_taps(self.d))
-        r = meal.normalize(json.loads(meal.POOL.read_text())[3], "built-in")
+        r = meal.normalize(meal.POOL[3], "built-in")
         self.assertGreater(meal.taste(r, w), before)
 
     def test_skipped_lowers_taste_and_swapped_credits_the_other_meal(self):
         self.run_tool({"action": "tap", "recipe": "Nutty Pudding", "tap": "skipped", "confirm": True})
         self.run_tool({"action": "tap", "recipe": "Super Veggie", "tap": "swapped", "swapped_to": "Gallo pinto",
                        "confirm": True})
-        rs = {r["slug"]: r for r in (meal.normalize(x, "b") for x in json.loads(meal.POOL.read_text()))}
+        rs = {r["slug"]: r for r in (meal.normalize(x, "b") for x in meal.POOL)}
         w = meal.taste_weights(meal.load_taps(self.d))
         pud = next(r for s, r in rs.items() if s.startswith("nutty"))
         gp = next(r for s, r in rs.items() if s.startswith("gallo"))

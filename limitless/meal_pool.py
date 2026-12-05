@@ -1,4 +1,9 @@
-[
+"""Built-in meal pool: Blueprint food (never its supplement stack), Blue Zones dishes by region, plant comfort swaps.
+
+Used when neither Mealie, its cache nor meal_recipes_file is available. Food only, no amounts.
+"""
+
+POOL = [
  {"name": "Nutty Pudding (Blueprint)", "region": "blueprint", "minutes": 5, "steps": 3, "comfort": 0.45, "tags": ["no-cook", "breakfast", "blueprint"],
   "ingredients": ["macadamia nut milk", "pea protein milk", "ground walnuts", "ground flaxseed", "chia seeds", "mixed berries", "cherries", "ceylon cinnamon", "cocoa powder"]},
  {"name": "Super Veggie bowl (Blueprint)", "region": "blueprint", "minutes": 35, "steps": 6, "comfort": 0.3, "tags": ["blueprint", "lunch"],

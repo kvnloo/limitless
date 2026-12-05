@@ -36,7 +36,7 @@ Comfort is budgeted, not banned. Food only: never a supplement, medicine or amou
    Each fetch refreshes `meal-recipes.json` in the state dir.
 2. That cache, when Mealie is down (age in `age_h`, a note says why).
 3. Config `meal_recipes_file`: a JSON list of recipes.
-4. The built-in pool `limitless/meal_pool.json`: Blueprint, Blue Zones by region, plant comfort swaps.
+4. The built-in pool `limitless/meal_pool.py`: Blueprint, Blue Zones by region, plant comfort swaps.
 
 Scores and minutes appear only under the raw opt-in; otherwise words (very healthy, healthy, fair, comfort pick;
 no cooking, quick, some cooking, a project).
