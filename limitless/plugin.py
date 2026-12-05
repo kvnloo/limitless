@@ -26,7 +26,7 @@ from datetime import date
 from typing import Callable
 
 from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, focus_safe, jobs,
-               jobs_runner, missed_brief,
+               jobs_runner, meal, missed_brief,
                hook_scope, labeler, modes, night_queue, prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
                tools, window_provider)
 from .envelope import missing
@@ -146,6 +146,10 @@ def _night_queue(args, now):
     def fallback():
         return tools.priorities(_reader(), now, date.fromtimestamp(now))["value"]["line"]
     return night_queue.tool(state_dir(), args, now, fallback)
+
+
+def _meal(args, now):
+    return meal.tool(state_dir(), args, now, config(), os.environ, raw=card.raw_in_prompt(os.environ))
 
 
 def _blocks(args, now):
@@ -513,6 +517,28 @@ one Night run card for tek carries the queue in this order.",
          "id": {"type": "string", "description": "move/drop: the item id from list"},
          "confirm": {"type": "boolean", "description": "true only with the owner's yes in this turn"}}),
         _night_queue, "🗒️"),
+    "limitless_meal": (_schema(
+        "limitless_meal",
+        "One meal that fits now, from the recipe pool (Mealie at config meal_mealie_url, else its cache, else \
+config meal_recipes_file, else the built-in Blueprint + Blue Zones pool), scored with two sliders: lazy (0 up for \
+cooking .. 1 very lazy: the effort budget) and health (0 comfort first .. 1 health first). Every recipe has health \
+(Blueprint + Blue Zones food rules over its ingredients: beans, greens, nuts, whole grain, olive oil, plant share, \
+processing, added sugar; a proxy, never measured), taste (from the person's own taps only), comfort and effort. \
+A pick always keeps the realistic floor and the week's Blue Zones line: comfort is budgeted, not banned. action \
+pick (default): the one meal, two alternatives and the offer line with its reply (Ate it / Swapped / Skipped). \
+action tap {recipe, tap ate|swapped|skipped, swapped_to?, confirm}: records the person's own tap, which updates \
+taste; write only with confirm true from the person's tap in this turn. action week: one meal per day for seven \
+days at these sliders and whether the week stays on the line. Offer it only at a meal event (waking, the end of a \
+focus block), never on a clock and never inside a focus block. Food only: never a supplement, medicine or amount \
+to take, never a diagnosis. Scores only under the raw opt-in.",
+        {"action": {"type": "string", "enum": list(meal.ACTIONS)},
+         "lazy": {"type": "number", "description": "0 up for cooking .. 1 very lazy (default 0.5)"},
+         "health": {"type": "number", "description": "0 comfort first .. 1 health first (default 0.5)"},
+         "recipe": {"type": "string", "description": "tap: the offered meal's name or slug"},
+         "tap": {"type": "string", "enum": list(meal.TAPS)},
+         "swapped_to": {"type": "string", "description": "tap swapped: what was eaten instead, when in the pool"},
+         "confirm": {"type": "boolean", "description": "tap: true only with the person's own tap in this turn"}}),
+        _meal, "🥗"),
     "limitless_blocks": (_schema(
         "limitless_blocks",
         "Deep-work focus blocks from app activity (the ActivityWatch DB; work apps in config flow_work_apps): \

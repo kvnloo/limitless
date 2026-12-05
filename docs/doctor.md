@@ -412,6 +412,7 @@ tool limitless_breathing: off: no breathing link set (config wind_down_breathing
 tool limitless_quiet: stale: answers, but its evidence is stale or of unknown age
 tool limitless_autonomy: live: answers from direct evidence
 tool limitless_night_queue: live: answers from direct evidence
+tool limitless_meal: live: answers from a proxy
 tool limitless_blocks: missing: focus blocks unknown: no readable ActivityWatch DB (aw_db)
 tool limitless_flow_metrics: missing: flow metrics unknown: no readable ActivityWatch DB (aw_db)
 tool limitless_flow_ledger: off: flow ledger unknown: no work apps set (flow_work_apps)
