@@ -419,10 +419,11 @@ class Wiring(unittest.TestCase):
                                model="m", platform="cli", sender_id="u")
                     self.assertIsNone(out, msg)
 
-    def _bytes(self, msg, platform="cli"):
+    def _bytes(self, msg, platform="cli", extra_env=None):
         """Total bytes both registered hooks inject for one turn (the Phase 4 byte probe)."""
         self._n = getattr(self, "_n", 0) + 1  # a fresh owner db per probe: the catch-up fires once per session
-        env = {"LIMITLESS_STATE": str(FIX), "LIMITLESS_OWNER_DBS": str(owner_db(Path(self.tmp.name) / f"p{self._n}.db"))}
+        env = {"LIMITLESS_STATE": str(FIX), "LIMITLESS_OWNER_DBS": str(owner_db(Path(self.tmp.name) / f"p{self._n}.db")),
+               **(extra_env or {})}
         n = 0
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(time, "time", return_value=NOW):
             for hook in self.ctx.hooks["pre_llm_call"]:
@@ -450,6 +451,51 @@ class Wiring(unittest.TestCase):
     def test_scheduled_and_delegated_turns_inject_zero_bytes(self):
         for platform in ("cron", "subagent"):
             self.assertEqual(self._bytes("how did I sleep", platform), 0, platform)
+
+    def _with_policy_source(self, source):
+        """A stand-in ``hermes_cli.plugin_session`` whose ``session_source()`` is the gateway launch policy's label."""
+        import types
+        pkg, mod = types.ModuleType("hermes_cli"), types.ModuleType("hermes_cli.plugin_session")
+        setattr(mod, "session_source", lambda: source)
+        setattr(pkg, "plugin_session", mod)
+        return mock.patch.dict(sys.modules, {"hermes_cli": pkg, "hermes_cli.plugin_session": mod})
+
+    def test_kanban_and_oneshot_platforms_inject_zero_bytes(self):
+        """northstar ROT_BACKGROUND = {kanban, cron, subagent, oneshot}: background turns get 0 B, even naming limitless."""
+        for platform in ("kanban", "oneshot"):
+            for msg in ("how did I sleep", "Use tool_search with the query 'limitless feynman'"):
+                self.assertEqual(self._bytes(msg, platform), 0, (platform, msg))
+
+    def test_kanban_session_source_injects_zero_bytes(self):
+        """A dispatched kanban worker runs with platform=cli and HERMES_SESSION_SOURCE=kanban (kanban_db_dispatch)."""
+        for msg in ("limitless status", "Byte probe (limitless)", "how did I sleep"):
+            self.assertEqual(self._bytes(msg, "cli", {"HERMES_SESSION_SOURCE": "kanban"}), 0, msg)
+
+    def test_oneshot_session_source_injects_zero_bytes(self):
+        """A gateway-hosted ``hermes -z`` turn: platform=cli, HERMES_SESSION_SOURCE bound "", launch policy source oneshot
+        (the 12-05 tek probes at 11:12, 11:14, 11:19 got the 223 B card)."""
+        msg = "Use tool_search with the query 'limitless feynman' and reply with only its raw JSON"
+        with self._with_policy_source("oneshot"):
+            self.assertEqual(self._bytes(msg, "cli"), 0)
+            self.assertEqual(self._bytes("how did I sleep", "cli"), 0)
+        self.assertEqual(self._bytes("how did I sleep", "cli", {"HERMES_SESSION_SOURCE": "oneshot"}), 0)
+
+    def test_attended_session_sources_still_get_the_card(self):
+        """Kevin's GUI / TUI / Telegram turns about himself keep the card."""
+        for source in ("gui", "tui", "cli", ""):
+            with self._with_policy_source(source):
+                self.assertGreater(self._bytes("how did I sleep", "cli"), 0, source)
+                self.assertGreater(self._bytes("limitless status", "cli", {"HERMES_SESSION_SOURCE": source}), 0, source)
+        self.assertGreater(self._bytes("how did I sleep", "telegram", {"HERMES_SESSION_SOURCE": "telegram"}), 0)
+
+    def test_unreadable_session_source_keeps_message_only_scoping(self):
+        from limitless import hook_scope
+        import types
+        broken = types.ModuleType("hermes_cli.plugin_session")  # no session_source: ImportError on the from-import
+        with mock.patch.dict(sys.modules, {"hermes_cli.plugin_session": broken}), \
+                mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(hook_scope.session_sources(), ())
+            self.assertTrue(hook_scope.in_domain("how did I sleep", "cli"))
 
     def test_own_wellbeing_questions_still_get_the_card(self):
         for msg in ("how did I sleep", "am I tired today?", "my focus is shot", "how's my energy",

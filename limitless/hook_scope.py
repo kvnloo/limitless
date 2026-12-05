@@ -5,7 +5,9 @@ asking about themself: a short, user-typed message that names a limitless topic 
 habits, bedtime, the decision window, the wearable) together with a first-person word ("how did I sleep", "my focus is
 shot"), or that names limitless itself. Any other turn gets None, 0 bytes:
 
-- scheduled and delegated turns (platform ``cron`` / ``subagent``): no user typed them;
+- background turns (``cron``, ``subagent``, ``kanban``, ``oneshot``: northstar's ROT_BACKGROUND): no user is reading
+  them. The ``platform`` kwarg is ``cli`` for CLI- and gateway-hosted turns, so the session source is read too
+  (``session_sources``);
 - long messages (over ``MAX_CHARS``) and skill invocations: work prompts, which say health / focus / stress in passing
   (the tek cron leak: a 61 KB ``upstream-contribution`` skill prompt got a 225 B card);
 - a short work turn with a domain word but no first person ("fix the health check").
@@ -16,6 +18,7 @@ two hooks). Read at register; an error means domain.
 """
 import functools
 import logging
+import os
 import re
 from typing import Callable, Optional
 
@@ -25,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 CONFIG_KEY = "hook_scope"
 MAX_CHARS = 2048
-UNATTENDED_PLATFORMS = frozenset({"cron", "subagent"})
+UNATTENDED_PLATFORMS = frozenset({"cron", "subagent", "kanban", "oneshot"})  # northstar ROT_BACKGROUND
 SKILL_INVOKED = re.compile(r"^\s*\[(?:IMPORTANT|SYSTEM): The user has invoked", re.I)
 NAMED = re.compile(r"\blimitless\b", re.I)
 DOMAIN = re.compile(
@@ -46,11 +49,41 @@ def mode(cfg: Optional[dict] = None) -> str:
     return v if v in ("always", "off") else "domain"
 
 
+def session_sources() -> tuple:
+    """The calling turn's session source labels, lowercased, empty ones dropped. Never raises.
+
+    1. ``hermes_cli.plugin_session.session_source()``: the launch policy's label of a gateway-hosted local session
+       (``oneshot`` for ``hermes -z`` / ``chat -q``; ``gui``, ``tui``, ``cli`` ...). The gateway binds
+       ``HERMES_SESSION_SOURCE`` to "" on these turns, so this is the only place ``oneshot`` shows.
+    2. ``HERMES_SESSION_SOURCE`` via ``gateway.session_context.get_session_env`` (a bound context var wins, else
+       ``os.environ``): ``kanban`` for a dispatched worker. Plain ``os.environ`` only if that module is missing.
+    Nothing readable = (), and the turn is judged on its message alone, as before."""
+    found = []
+    try:
+        from hermes_cli.plugin_session import session_source
+        found.append(session_source())
+    except Exception:  # noqa: BLE001 - older Hermes / no gateway: fall through
+        pass
+    try:
+        from gateway.session_context import get_session_env
+        found.append(get_session_env("HERMES_SESSION_SOURCE", ""))
+    except Exception:  # noqa: BLE001
+        found.append(os.environ.get("HERMES_SESSION_SOURCE", ""))
+    return tuple(s.strip().lower() for s in found if isinstance(s, str) and s.strip())
+
+
+def unattended(platform=None) -> bool:
+    """A background turn: the ``platform`` kwarg or any session source is cron / subagent / kanban / oneshot."""
+    if isinstance(platform, str) and platform.strip().lower() in UNATTENDED_PLATFORMS:
+        return True
+    return any(s in UNATTENDED_PLATFORMS for s in session_sources())
+
+
 def in_domain(user_message, platform=None) -> bool:
     """True only for a short, user-typed turn about the user's own sleep / energy / focus / habits, or naming limitless."""
     if not isinstance(user_message, str) or len(user_message) > MAX_CHARS or SKILL_INVOKED.match(user_message):
         return False
-    if isinstance(platform, str) and platform.strip().lower() in UNATTENDED_PLATFORMS:
+    if unattended(platform):
         return False
     return bool(NAMED.search(user_message)) or bool(DOMAIN.search(user_message) and SELF.search(user_message))
 
