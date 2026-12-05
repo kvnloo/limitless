@@ -1,4 +1,5 @@
-"""The Feynman push: one short intuition prompt at each cue the plugin already has, never a push of its own.
+"""The Feynman push: one short intuition prompt at each cue the plugin already has. These cue lines have no push of
+their own; the pushed coach (Kevin's override, 2026-12-05) is feynman_coach.py.
 
 The moves come from Colin Galen's videos on intuition and learning (guess the idea before reading, ask how you
 could have come up with it, treat it as a black box first, explain it simply and find the gap, change one part

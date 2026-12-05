@@ -1336,13 +1336,15 @@ def explain_back(reader: StateReader, now: float, raw: bool = False, env: Option
 
 def feynman(reader: StateReader, now: float, raw: bool = False, env: Optional[Mapping[str, str]] = None,
             home: Optional[Path] = None) -> dict:
-    """limitless_feynman: this week's Feynman wake prompts and the open gaps (feynman.week), read-only.
-    A gap's words and a relearn prompt are T0: only with ``raw``. Nothing is written or sent."""
-    from . import feynman as _feynman, jobs as _jobs, jobs_runner as _jobs_runner
+    """limitless_feynman: this week's Feynman wake prompts and the open gaps (feynman.week), plus today's pushed
+    coach prompts in words (feynman_coach.today), read-only. A gap's words and a relearn prompt are T0: only with
+    ``raw``. Nothing is written or sent."""
+    from . import feynman as _feynman, feynman_coach as _coach, jobs as _jobs, jobs_runner as _jobs_runner
     if not reader.exists():
         return missing("the state dir does not exist")
     wakes = _jobs.wake_times(_jobs_runner.events(reader, env=env, home=home), now)
     w = _feynman.week(wakes, config(env, home), reader.captures(), now, raw)
+    w["value"]["coach_today"] = _coach.today(reader.path, now)
     out = envelope(w["value"], "self_report", (now - max(wakes)) / 3600 if wakes else None)
     out["label"] = {"label": w["label"], "tier": "T1", "modality": "self_report"}
     return out
