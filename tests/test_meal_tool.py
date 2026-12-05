@@ -108,6 +108,16 @@ class HealthProxy(unittest.TestCase):
         self.assertIn("nuts_seeds", meal.health_proxy(["ground flaxseed"])["groups"])
         self.assertIn("fruit", meal.health_proxy(["mixed berries"])["groups"])
 
+    def test_named_berries_and_cherries_are_fruit(self):
+        for ing in ("blueberries", "strawberries", "raspberries", "blackberries", "cranberries", "goji berries",
+                    "1 cup frozen blueberry", "tart cherries", "cherry"):
+            self.assertIn("fruit", meal.health_proxy([ing])["groups"], ing)
+
+    def test_apple_cider_vinegar_is_not_fruit(self):
+        self.assertEqual(meal.health_proxy(["apple cider vinegar"])["groups"], [])
+        self.assertNotIn("fruit", meal.health_proxy(["broccoli", "apple cider vinegar"])["groups"])
+        self.assertIn("fruit", meal.health_proxy(["apple cider vinegar", "1 apple"])["groups"])
+
     def test_plant_milks_are_plant(self):
         self.assertEqual(meal.health_proxy(["oat milk", "soy yogurt", "cashew cream"])["plant_share"], 1.0)
         self.assertLess(meal.health_proxy(["whole milk", "oats"])["plant_share"], 1.0)
@@ -143,6 +153,26 @@ class Parsing(unittest.TestCase):
         self.assertEqual(meal.minutes_of(12), 12)
         self.assertIsNone(meal.minutes_of("soon"))
         self.assertIsNone(meal.minutes_of(None))
+
+    def test_sugar_grams_with_or_without_a_space(self):
+        for text, g in (("30g", 30.0), ("30 g", 30.0), (" 12.5 grams", 12.5), (7, 7.0)):
+            self.assertEqual(meal.sugar_grams(text), g, text)
+        for text in (None, "", "some", "n/a"):
+            self.assertIsNone(meal.sugar_grams(text), text)
+        base = {"name": "Oats", "recipeIngredient": ["rolled oats", "walnuts"]}
+        for text in ("30g", "30 g"):
+            r = meal.normalize(dict(base, nutrition={"sugarContent": text}))
+            self.assertEqual(r["health"]["sugar"], "over the daily line", text)
+
+    def test_effort_reads_total_time_else_prep_plus_cook(self):
+        both = {"name": "Bake", "recipeIngredient": ["oats"], "totalTime": "100 minutes", "prepTime": "10 minutes",
+                "performTime": "90 minutes"}
+        self.assertEqual(meal.normalize(both)["minutes"], 100)
+        parts = {k: v for k, v in both.items() if k != "totalTime"}
+        self.assertEqual(meal.normalize(parts)["minutes"], 100)
+        self.assertEqual(meal.normalize(dict(parts, performTime=None))["minutes"], 10)
+        self.assertIn("total time", (ROOT / "docs" / "meal.md").read_text())
+        self.assertNotIn("active time", (ROOT / "docs" / "meal.md").read_text())
 
     def test_effort_unknown_time_is_not_free(self):
         self.assertGreater(meal.effort_proxy(None), 0.2)
@@ -269,13 +299,35 @@ class Tool(unittest.TestCase):
         self.assertEqual(out["value"]["pool"], "Mealie")
         self.assertEqual(out["value"]["pick"]["name"], "Nutty Pudding")
         self.assertTrue((Path(self.d) / meal.CACHE_FILE).exists())
-        out = self.run_tool({"lazy": 0.9}, cfg, {"MEALIE_API_TOKEN": "tok"}, opener=FakeMealie([], fail=True))
+        stale = dict(cfg, meal_cache_ttl_h=0)
+        out = self.run_tool({"lazy": 0.9}, stale, {"MEALIE_API_TOKEN": "tok"}, opener=FakeMealie([], fail=True))
         self.assertEqual(out["value"]["pool"], "Mealie (cached)")
         self.assertIn("not reachable", out["note"])
         os.unlink(Path(self.d) / meal.CACHE_FILE)
         out = self.run_tool({"lazy": 0.9}, cfg, {}, opener=fake)
         self.assertEqual(out["value"]["pool"], "built-in pool")
         self.assertEqual(out["note"], "Mealie token not set")
+
+    def test_fresh_cache_makes_no_request_then_refetches_when_stale(self):
+        cfg = {"meal_mealie_url": "http://mealie.test:9925"}
+        env = {"MEALIE_API_TOKEN": "tok"}
+        fake = FakeMealie(MEALIE)
+        meal.tool(self.d, {"lazy": 0.9, "health": 0.8}, NOW, cfg, env, opener=fake)
+        self.assertEqual(len(fake.urls), 1 + len(MEALIE))
+        again = FakeMealie(MEALIE)
+        out = meal.tool(self.d, {"lazy": 0.9, "health": 0.8}, NOW + 3600, cfg, env, opener=again)
+        self.assertEqual(out["value"]["pool"], "Mealie (cached)")
+        self.assertNotIn("note", out)
+        for args in ({"action": "week"}, {"action": "tap", "recipe": "Gallo pinto", "tap": "ate", "confirm": True}):
+            out = meal.tool(self.d, args, NOW + 3600, cfg, env, opener=again)
+            self.assertIsNotNone(out["value"], args)
+        self.assertEqual(again.urls, [])
+        meal.tool(self.d, {"lazy": 0.9}, NOW + (meal.CACHE_TTL_H + 1) * 3600, cfg, env, opener=again)
+        self.assertEqual(len(again.urls), 1 + len(MEALIE))
+        short = FakeMealie(MEALIE)
+        meal.tool(self.d, {"lazy": 0.9}, NOW + (meal.CACHE_TTL_H + 2) * 3600, dict(cfg, meal_cache_ttl_h=0.5), env,
+                  opener=short)
+        self.assertEqual(len(short.urls), 1 + len(MEALIE))
 
     def test_token_file(self):
         p = Path(self.d) / "tok"

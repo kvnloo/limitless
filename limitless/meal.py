@@ -4,7 +4,8 @@ Every recipe carries four numbers in 0..1:
     H health   Blueprint + Blue Zones rules over the ingredients (health_proxy): always a proxy, never measured
     T taste    the person's own taps (Ate it / Swapped / Skipped); 0.5 before any tap
     C comfort  how much it feels like comfort food (warm, rich, carb or cheesy); a recipe's own value or keywords
-    E effort   active time, steps and ingredients; a recipe's own value or effort_proxy
+    E effort   total time (Mealie has no active-time field), steps and ingredients; a recipe's own value or
+               effort_proxy
 
     score = h*H + (1-h)*(0.5*T + 0.5*C) + 0.3*T - 0.9*L*E          (h the health slider, L the laziness slider)
 
@@ -49,6 +50,7 @@ TAPS = ("ate", "swapped", "skipped")
 TAP_WEIGHT = {"ate": 1.0, "swapped": -0.5, "skipped": -0.2}
 TOKEN_ENV = "MEALIE_API_TOKEN"
 FETCH_TIMEOUT_S = 10
+CACHE_TTL_H = 6.0           # a Mealie fetch is 1 + N requests: reuse meal-recipes.json while it is this fresh
 REPLY = "Reply: Ate it / Swapped / Skipped"
 
 # Blueprint + Blue Zones food groups (bluezones.com food guidelines; Blueprint Super Veggie and Nutty Pudding).
@@ -63,7 +65,7 @@ GROUPS = {
                     "whole-wheat", "whole grain", "wholegrain", "buckwheat", "millet", "farro", "bulgur", "rye",
                     "corn tortilla", "wild rice"),
     "olive_oil": ("olive oil",),
-    "fruit": ("berr*", "cherr*", "apple", "banana", "orange", "pomegranate", "fig", "grape",
+    "fruit": ("*berr*", "*cherr*", "apple", "banana", "orange", "pomegranate", "fig", "grape",
               "mango", "peach", "pear", "plum", "date", "kiwi", "avocado", "cocoa", "cacao"),
     "tubers_squash": ("sweet potato", "purple potato", "yam", "squash", "pumpkin", "taro"),
     "vegetables": ("cauliflower", "mushroom", "tomato", "onion", "garlic", "carrot", "pepper", "zucchini",
@@ -81,6 +83,7 @@ PROCESSED = ("white bread", "white flour", "all-purpose flour", "pepperoni", "ho
              "deep-fried", "deep fried", "instant noodle", "processed")
 ADDED_SUGAR = ("sugar", "syrup", "honey", "agave", "chocolate chip", "candy", "molasses", "sweetened")
 NOT_SUGAR = ("no sugar", "sugar-free", "unsweetened", "sugar snap")
+NOT_FRUIT = ("vinegar", "cider")  # apple cider vinegar is a condiment, not fruit
 COMFORT = ("pasta", "mac", "cheese", "chili", "stew", "soup", "curry", "pizza", "toast", "taco", "burrito",
            "quesadilla", "pie", "stroganoff", "bolognese", "lasagna", "risotto", "pancake", "noodle", "burger",
            "fries", "gratin", "casserole", "dumpling", "pudding", "comfort", "creamy", "baked", "roast")
@@ -101,10 +104,12 @@ _RX: dict = {}
 
 def _rx(w: str):
     """A whole word or phrase with an optional plural (bean, beans; tomato, tomatoes; berry, berries), or a stem
-    when the entry ends in '*' (flax*: flaxseed). Never inside another word: oat is not goat, corn is not
-    peppercorn."""
+    when the entry ends in '*' (flax*: flaxseed). Never inside another word (oat is not goat, corn is not
+    peppercorn), unless the entry also starts with '*': *berr* is any berry word (blueberries, strawberries)."""
     if w not in _RX:
-        if w.endswith("*"):
+        if w.startswith("*") and w.endswith("*"):
+            _RX[w] = re.compile(re.escape(w[1:-1]))
+        elif w.endswith("*"):
             _RX[w] = re.compile(r"(?<![a-z])" + re.escape(w[:-1]))
         else:
             stem = re.escape(w[:-1]) + r"(?:y|ies)" if w.endswith("y") else re.escape(w) + r"(?:s|es)?"
@@ -124,6 +129,11 @@ def _is_sugar(ing: str) -> bool:
     return _has(ing, ADDED_SUGAR) and not _has(ing, NOT_SUGAR)
 
 
+def _in_group(ings: list, group: str, words) -> bool:
+    """A food group is present when one ingredient names it; fruit never counts from a vinegar or cider."""
+    return any(_has(i, words) and not (group == "fruit" and _has(i, NOT_FRUIT)) for i in ings)
+
+
 def health_proxy(ingredients: Iterable[str], tags: Iterable[str] = (), sugar_g: Optional[float] = None) -> dict:
     """H from the Blueprint + Blue Zones rules: a base, plus each food group present (beans, greens, nuts and seeds,
     whole grain, olive oil, fruit, tubers and squash, other vegetables), plus the plant share, minus processing and
@@ -133,8 +143,7 @@ def health_proxy(ingredients: Iterable[str], tags: Iterable[str] = (), sugar_g: 
     tagtext = " ".join(str(t).lower() for t in tags)
     if not ings:
         return {"H": None, "groups": [], "plant_share": None, "processed": 0, "sugar": "unknown"}
-    text = " | ".join(ings)
-    groups = [g for g, words in GROUPS.items() if _has(text, words)]
+    groups = [g for g, words in GROUPS.items() if _in_group(ings, g, words)]
     plant_share = 1.0 - sum(1 for i in ings if _is_animal(i)) / len(ings)
     processed = sum(1 for i in ings if _has(i, PROCESSED)) + (1 if _has(tagtext, PROCESSED) else 0)
     sugar_items = sum(1 for i in ings if _is_sugar(i))
@@ -149,8 +158,9 @@ def health_proxy(ingredients: Iterable[str], tags: Iterable[str] = (), sugar_g: 
 
 
 def effort_proxy(minutes: Optional[float], steps: int = 0, n_ingredients: int = 0, no_cook: bool = False) -> float:
-    """E from active time (the main term), the number of steps and of ingredients. No time known reads as a
-    middling twenty-five minutes, never as no effort."""
+    """E from the recipe's total time (the main term; Mealie has no active-time field, so a long bake costs as
+    much as long stirring unless the recipe sets limitless_effort), the number of steps and of ingredients. No
+    time known reads as a middling twenty-five minutes, never as no effort."""
     m = 25.0 if minutes is None else max(0.0, minutes)
     e = 0.02 + 0.75 * min(m, 90.0) / 80.0 + 0.15 * min(steps, 15) / 15.0 + 0.1 * min(n_ingredients, 20) / 20.0
     if no_cook:  # assemble or reheat: active minutes only (five minutes fits even at full laziness)
@@ -161,6 +171,18 @@ def effort_proxy(minutes: Optional[float], steps: int = 0, n_ingredients: int = 
 def comfort_proxy(name: str, tags: Iterable[str] = ()) -> float:
     text = (name + " " + " ".join(tags)).lower()
     return round(_clamp(0.35 + 0.15 * sum(1 for w in COMFORT if _rx(w).search(text))), 3)
+
+
+_LEAD_NUM = re.compile(r"^\s*(\d+(?:\.\d+)?)")
+
+
+def sugar_grams(v) -> Optional[float]:
+    """Grams of sugar from a number or Mealie's free text ("30 g", "30g", "12.5 grams"); else None (unknown)."""
+    n = _num(v)
+    if n is not None:
+        return max(0.0, n)
+    m = _LEAD_NUM.match(v) if isinstance(v, str) else None
+    return float(m.group(1)) if m else None
 
 
 _ISO = re.compile(r"^P(?:T)?(?:(\d+)H)?(?:(\d+)M)?$", re.I)
@@ -219,20 +241,16 @@ def normalize(raw: Mapping, source: str = "mealie") -> Optional[dict]:
             if s.strip()]
     tags = _names(raw.get("tags")) + _names(raw.get("recipeCategory"))
     nutrition = raw.get("nutrition") if isinstance(raw.get("nutrition"), Mapping) else {}
-    sugar_g = None
-    try:
-        sugar_g = float(str(nutrition.get("sugarContent")).split()[0]) if nutrition.get("sugarContent") else None
-    except (ValueError, IndexError):
-        sugar_g = None
+    sugar_g = sugar_grams(nutrition.get("sugarContent"))
     hp = health_proxy(ings, tags, sugar_g)
     if hp["H"] is None:
         return None
     extras = raw.get("extras") if isinstance(raw.get("extras"), Mapping) else {}
-    minutes = None
-    for k in ("minutes", "totalTime", "performTime", "prepTime"):
-        minutes = minutes_of(raw.get(k))
-        if minutes is not None:
-            break
+    # Total time (Mealie has no active-time field): minutes or totalTime, else prep + cook when either is known.
+    minutes = next((m for m in (minutes_of(raw.get(k)) for k in ("minutes", "totalTime")) if m is not None), None)
+    if minutes is None:
+        parts = [m for m in (minutes_of(raw.get(k)) for k in ("prepTime", "performTime")) if m is not None]
+        minutes = sum(parts) if parts else None
     steps = len(raw.get("recipeInstructions") or []) if isinstance(raw.get("recipeInstructions"), list) else int(
         _num(raw.get("steps")) or 0)
     no_cook = any(t.lower() in ("no-cook", "no cook", "leftovers", "order-in") for t in tags)
@@ -430,12 +448,29 @@ def _resolve(state_dir, p: str) -> Path:
     return q if q.is_absolute() else Path(state_dir) / q
 
 
+def _read_cache(cache: Path) -> Optional[tuple]:
+    """(recipes, fetched at) from meal-recipes.json, or None when absent, unreadable or empty."""
+    try:
+        data = json.loads(cache.read_text(encoding="utf-8"))
+        rs = [r for r in (normalize(x, "mealie") for x in data.get("recipes", [])) if r]
+        at = _num(data.get("at"))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+    return (rs, at) if rs and at is not None else None
+
+
 def pool(state_dir, cfg: Mapping, env: Mapping, now: float, opener: Callable = urllib.request.urlopen) -> tuple:
-    """(recipes, source words, age_h, note). Mealie first (and refresh the cache), else the cache, else the recipes
-    file, else the built-in pool."""
+    """(recipes, source words, age_h, note). A fresh cache (younger than config meal_cache_ttl_h, default
+    CACHE_TTL_H) first, with no request; else Mealie (and refresh the cache), else the stale cache, else the
+    recipes file, else the built-in pool."""
     url, note = cfg.get("meal_mealie_url"), None
     cache = Path(state_dir) / CACHE_FILE
+    ttl = _num(cfg.get("meal_cache_ttl_h"))
+    ttl = CACHE_TTL_H if ttl is None or ttl < 0 else ttl
     if isinstance(url, str) and url:
+        cached = _read_cache(cache)
+        if cached and 0 <= now - cached[1] < ttl * 3600.0:
+            return cached[0], "Mealie (cached)", (now - cached[1]) / 3600.0, None
         tok = _token(cfg, env)
         if tok:
             try:
@@ -449,14 +484,8 @@ def pool(state_dir, cfg: Mapping, env: Mapping, now: float, opener: Callable = u
                 note = f"Mealie not reachable ({type(exc).__name__})"
         else:
             note = "Mealie token not set"
-        try:
-            data = json.loads(cache.read_text(encoding="utf-8"))
-            rs = [r for r in (normalize(x, "mealie") for x in data.get("recipes", [])) if r]
-            at = _num(data.get("at"))
-            if rs and at is not None:
-                return rs, "Mealie (cached)", max(0.0, (now - at) / 3600.0), note
-        except (OSError, ValueError, AttributeError):
-            pass
+        if cached:
+            return cached[0], "Mealie (cached)", max(0.0, (now - cached[1]) / 3600.0), note
     f = cfg.get("meal_recipes_file")
     if isinstance(f, str) and f:
         p = _resolve(state_dir, f)

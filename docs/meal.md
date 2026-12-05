@@ -10,7 +10,7 @@ Comfort is budgeted, not banned. Food only: never a supplement, medicine or amou
 | H | health | Blueprint + Blue Zones food rules over the ingredients: beans, greens, nuts and seeds, whole grain, olive oil, fruit, tubers and squash, other vegetables, plant share, minus processing and added sugar (over the Blue Zones daily 28 g line when nutrition is known) | proxy, never measured |
 | T | taste | your own taps only: Ate it, Swapped, Skipped (0.5 before any tap); a YouTube cooking taste profile comes later | self_report |
 | C | comfort | the recipe's own value (Mealie extra `limitless_comfort`) or comfort words in its name and tags | proxy |
-| E | effort | the recipe's own value (Mealie extra `limitless_effort`) or active time, steps and ingredients | proxy |
+| E | effort | the recipe's own value (Mealie extra `limitless_effort`) or total time (`totalTime`, else prep + cook; Mealie has no active-time field, so set `limitless_effort` on a long hands-off bake), steps and ingredients | proxy |
 
 ## Sliders and rules
 
@@ -33,8 +33,9 @@ Comfort is budgeted, not banned. Food only: never a supplement, medicine or amou
 ## Recipe pool (first that works)
 
 1. Mealie: config `meal_mealie_url`, token in `$MEALIE_API_TOKEN` or the file at `meal_mealie_token_file`.
-   Each fetch refreshes `meal-recipes.json` in the state dir.
-2. That cache, when Mealie is down (age in `age_h`, a note says why).
+   Each fetch refreshes `meal-recipes.json` in the state dir. While that cache is younger than
+   `meal_cache_ttl_h` (default 6 hours) it is used with no request to Mealie; a fetch is one request per recipe.
+2. That cache when stale and Mealie is down (age in `age_h`, a note says why).
 3. Config `meal_recipes_file`: a JSON list of recipes.
 4. The built-in pool `limitless/meal_pool.py`: Blueprint, Blue Zones by region, plant comfort swaps.
 
