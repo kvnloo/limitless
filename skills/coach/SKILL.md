@@ -63,6 +63,7 @@ Every coaching turn runs these four steps in order, and stops wherever the perso
 | Are pushes muted right now? | limitless_quiet |
 | Is he asleep, so agents work on their own? | limitless_autonomy |
 | What should the night run work on, in what order? | limitless_night_queue |
+| What should I eat now (how lazy, how healthy)? | limitless_meal |
 | Which recurring check-ins exist and what wakes them? | limitless_schedule |
 | Show me today's card, the week or the skill tree | limitless_card_view |
 | Is the focus guard on? | limitless_focus_safe |
