@@ -466,6 +466,18 @@ class Wiring(unittest.TestCase):
             for msg in ("how did I sleep", "Use tool_search with the query 'limitless feynman'"):
                 self.assertEqual(self._bytes(msg, platform), 0, (platform, msg))
 
+    def test_every_machine_paced_source_injects_zero_bytes(self):
+        """cron/subagent/kanban/oneshot/tool/batch/api/api_server/webhook/curator: 0 B as platform and as session source,
+        while the same wellbeing question on an attended source still gets the card."""
+        sources = ("cron", "subagent", "kanban", "oneshot", "tool", "batch", "api", "api_server", "webhook", "curator")
+        for src in sources:
+            for msg in ("how did I sleep", "limitless status"):
+                self.assertEqual(self._bytes(msg, src), 0, ("platform", src, msg))
+                self.assertEqual(self._bytes(msg, "cli", {"HERMES_SESSION_SOURCE": src}), 0, ("source", src, msg))
+                with self._with_policy_source(src):
+                    self.assertEqual(self._bytes(msg, "cli"), 0, ("policy", src, msg))
+        self.assertGreater(self._bytes("how did I sleep", "cli", {"HERMES_SESSION_SOURCE": "gui"}), 0)
+
     def test_kanban_session_source_injects_zero_bytes(self):
         """A dispatched kanban worker runs with platform=cli and HERMES_SESSION_SOURCE=kanban (kanban_db_dispatch)."""
         for msg in ("limitless status", "Byte probe (limitless)", "how did I sleep"):
