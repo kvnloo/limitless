@@ -29,7 +29,7 @@ VIEWS = ("front", "back", "side", "oblique")
 ANGLES = ("knee", "hip", "elbow", "shoulder", "trunk", "shin", "forearm")
 TRACKS = ("shoulder", "wrist", "hip", "elbow", "knee", "ankle", "nose")
 SET_METRICS = ("velocity_loss_pct",)
-REP_METRICS = ("ecc_s", "con_s", "rom_cm", "drift_cm", "mcv_ms", "ghost_dev")
+REP_METRICS = ("ecc_s", "con_s", "rom_cm", "drift_cm", "mcv_ms", "ghost_dev", "offset_cm", "lockout_r_minus_l")
 
 
 class SpecError(ValueError):
@@ -47,9 +47,10 @@ class Check:
     good: str
     views: tuple[str, ...] = VIEWS
     variants: tuple[str, ...] = ()
+    valid: Optional[tuple[float, float]] = None   # physically possible readings; outside it is a tracking error, never scored
 
     def status(self, value: Optional[float]) -> Optional[str]:
-        if value is None:
+        if value is None or (self.valid and not self.valid[0] <= value <= self.valid[1]):
             return None
         if self.green[0] <= value <= self.green[1]:
             return "green"
@@ -164,8 +165,9 @@ def parse(raw: dict, path: str = "") -> Spec:
             raise SpecError(f"{sid}.{cid}: unknown variant in {cvars}")
         if "{value" not in c.get("cue", ""):
             raise SpecError(f"{sid}.{cid}: a cue must cite its number ({{value}})")
+        valid = _pair(c["valid"], f"{sid}.{cid}.valid") if "valid" in c else None
         checks.append(Check(cid, c["metric"], green, yellow, float(c.get("weight", 10)), c["cue"],
-                            c.get("good", ""), views, cvars))
+                            c.get("good", ""), views, cvars, valid))
     return Spec(sid, need("name", str), need("family", str), status, need("equipment", str),
                 bool(raw.get("standing", True)), tuple(need("landmarks", list)), imp.get("kind", "bodyweight"),
                 track, imp.get("rule", ""), start, float(mass.get("load", 1.0)), float(mass.get("body", 0.0)),

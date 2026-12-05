@@ -24,7 +24,8 @@ ZONE = 0.25              # a rep must travel from the bottom quarter to the top 
 SETTLE = 0.05            # movement starts/ends within 5% of the range from a turnaround
 RESEARCH = "RESEARCH: image-plane estimates from one camera; not medical advice"
 SAGITTAL = ("knee", "hip", "trunk")
-UNIT_METRICS = ("rom_cm", "drift_cm", "mcv_ms", "velocity_loss_pct")
+TRUST_MIN = 0.75         # a rep is scored only when the tracked implement landmark is seen on this share of its frames
+UNIT_METRICS = ("rom_cm", "drift_cm", "mcv_ms", "velocity_loss_pct", "offset_cm")
 _TRIPLES = {"knee": ("hip", "knee", "ankle"), "hip": ("shoulder", "hip", "knee"),
             "elbow": ("shoulder", "elbow", "wrist"), "shoulder": ("hip", "shoulder", "elbow")}
 _VERTICALS = {"trunk": ("hip", "shoulder"), "shin": ("ankle", "knee"), "forearm": ("elbow", "wrist")}
@@ -226,14 +227,18 @@ class Analyzer:
 
     def run(self, load_kg: Optional[float] = None, bodyweight_kg: Optional[float] = None,
             height_cm: Optional[float] = None, plate_px: Optional[float] = None,
-            view: Optional[str] = None) -> SetResult:
+            view: Optional[str] = None, coverage_min: float = COVERAGE_MIN) -> SetResult:
+        """``coverage_min`` lowers the coverage floor for footage that is known to be degraded (a re-encoded clip with
+        a skeleton burned in). It is echoed in the payload; the per-rep trust gate still applies."""
         spec, t = self.spec, self.t
         cov = self.coverage()
         base = {"research": RESEARCH, "exercise": spec.summary(), "coverage": round(cov, 3),
                 "frames": t.n, "fps": round(t.fps, 3)}
-        if cov < COVERAGE_MIN:
+        if coverage_min != COVERAGE_MIN:
+            base["coverage_min"] = coverage_min
+        if cov < coverage_min:
             base.update(status="abstained",
-                        reason=f"the body was tracked in {cov:.0%} of frames; analysis needs {COVERAGE_MIN:.0%}")
+                        reason=f"the body was tracked in {cov:.0%} of frames; analysis needs {coverage_min:.0%}")
             return SetResult(base)
         side = self.best_side()
         view = view if view in VIEWS else self.view()
@@ -250,6 +255,20 @@ class Analyzer:
             base.update(status="abstained", reason="no complete rep found", view=view, side=side)
             return SetResult(base)
 
+        # a rep whose tracked landmark was mostly a guess is not scored: it abstains and says why
+        name = spec.track if spec.track == "nose" else f"{side}_{spec.track}"
+        trusted = t.present & (t.visibility(name) >= VIS_MIN)
+        weak = {id(r): float(trusted[r.span[0]:r.span[1] + 1].mean()) for r in full}
+        abstained = [{"rep": r.index, "frames": [*r.span], "trusted_pct": round(weak[id(r)] * 100),
+                      "reason": f"the tracked {spec.track} was trusted on {weak[id(r)]:.0%} of the rep's frames "
+                                f"(needs {TRUST_MIN:.0%})"} for r in full if weak[id(r)] < TRUST_MIN]
+        reps = [r for r in reps if id(r) not in weak or weak[id(r)] >= TRUST_MIN]
+        full = [r for r in full if weak[id(r)] >= TRUST_MIN]
+        base["abstained_reps"] = abstained
+        if not full:
+            base.update(status="abstained", reason="no rep with the tracked landmark visible", view=view, side=side)
+            return SetResult(base)
+
         # velocity (m/s, up positive) and power from the implement height
         v = acc = None
         if ppc:
@@ -262,6 +281,8 @@ class Analyzer:
         def at(arr, f):
             return float(np.median(arr[max(0, f - 1):f + 2]))
 
+        wrist, elbow = self.pt("wrist", side), self.pt("elbow", side)
+        sign = 1.0 if side == "r" else -1.0       # best side is the one `ang` describes; the signed gap is right minus left
         for r in full:
             m = r.metrics
             s0, s1 = r.span
@@ -279,6 +300,8 @@ class Analyzer:
             m["rom_px"] = float(y[r.bottom] - y[r.top])
             m["rom_cm"] = m["rom_px"] / ppc if ppc else None
             m["drift_cm"] = float(np.ptp(x[s0:s1 + 1])) / ppc if ppc else None
+            m["offset_cm"] = abs(float(wrist[r.bottom, 0] - elbow[r.bottom, 0])) / ppc if ppc else None
+            m["lockout_r_minus_l"] = float(sign * (at(ang["elbow"], r.top) - at(ang_o["elbow"], r.top)))
             m["mcv_ms"] = float(v[c0:c1 + 1].mean()) if v is not None else None
             m["peak_v_ms"] = float(v[c0:c1 + 1].max()) if v is not None else None
             m["mean_power_w"] = float(p[c0:c1 + 1].mean()) if p is not None else None
