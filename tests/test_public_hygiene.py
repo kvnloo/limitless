@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BAD = [
     # Built at runtime so this file holds no literal private path (the scanner would flag it).
-    ("/mnt/" + "zer0models|/home/" + "kvn|/Users/" + "kvn", "private path"),
+    ("/mnt/" + "zer0" + "models|/home/" + "kvn|/Users/" + "kvn", "private path"),
     (r"\b\d{8,10}:[A-Za-z0-9_-]{30,}", "telegram bot token"),
     (r"(?i)\b(api[_-]?key|secret|password)\s*[:=]\s*['\"][^'\"]{8,}", "credential"),
     (r"\b100\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", "tailnet address"),
