@@ -39,6 +39,7 @@ Every coaching turn runs these four steps in order, and stops wherever the perso
 | Is my experiment running, pending or judged? | limitless_experiment |
 | How is the north-star scorecard? | limitless_scorecard |
 | Save this thought for later | limitless_capture |
+| They say what they ate (draft only; they confirm in the meal app) | limitless_meal_draft |
 | Did I get the explain-back offer today? | limitless_explain_back |
 | What were this week's Feynman prompts? Any open gaps? | limitless_feynman |
 | Does a short memory palace walk fit now? (trough only) | limitless_palace |
