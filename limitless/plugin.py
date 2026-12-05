@@ -628,7 +628,8 @@ nothing is written or sent."), _explain_back, "🗣️"),
 with it, explain it simply and find the gap, change one part, re-solve from memory) that rides the wake brief, the \
 explain-back offer and the bedtime question, on the person's own topics from local config. Returns this week's \
 wake prompts and the open gaps (things the person said they could not explain, re-asked one, three and seven days \
-later) in words; a gap's words only with the raw opt-in. Never grade an answer or ask a follow-up; save an answer \
+later) in words, and coach_today: the pushed coach's prompts this wake day (pretest, explain-back, re-derive, \
+night replay; at most four). A gap's words only with the raw opt-in. Never grade an answer or ask a follow-up; save an answer \
 with limitless_capture kind feynman. No score, no streak. Read-only; nothing is written or sent."), _feynman, "🧠"),
     "limitless_palace": (_schema(
         "limitless_palace",

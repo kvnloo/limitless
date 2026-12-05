@@ -2,7 +2,8 @@
 
 The ask: keep pushing toward Feynman-style command of what you learn, so conclusions come from understanding
 rather than recall. The push is one short prompt, answerable in under two minutes by voice or text, that rides
-three messages the plugin already sends. It is a suggestion: never a quiz, never a streak, never a push of its own.
+three messages the plugin already sends. It is a suggestion: never a quiz, never a streak. The cue lines have no
+push of their own. The pushed coach below does push, and only it does.
 
 The moves come from Colin Galen's videos on intuition (youtube.com/@colingalen: "Unlocking Your Intuition",
 "Focusing Your Unconscious Mind", "The Black Box Method") and the Feynman technique:
@@ -49,16 +50,50 @@ wake). After eight days a gap closes. The plugin never grades an answer and neve
 
 ## Reading it back
 
-Tool `limitless_feynman`, read-only: `{value: {on, topics, prompts_this_week, open_gaps}, modality:
+Tool `limitless_feynman`, read-only: `{value: {on, topics, prompts_this_week, open_gaps, coach_today}, modality:
 "self_report", age_h, evidence_tier}`. `prompts_this_week` rebuilds the wake prompt for each wake event in the
 last seven days; `open_gaps` is a word (none, one, two, a few, several). The T1 label is digit-free, for example
 "Feynman: one prompt this week, one open gap." A relearn prompt and the gaps' words are the person's own text:
 they appear only under the raw opt-in (`LIMITLESS_RAW_IN_PROMPT=1`).
 
+## The pushed coach
+
+Kevin overrode "no push of its own" on 2026-12-05:
+
+> pls make sure that the limitless plugin is constantly pushing me to be like Feynman / i want to have intuitive
+> command over facts that allow me to arrive magically at conclusions
+
+`limitless/feynman_coach.py` + `bin/limitless-feynman [--send]`. Run it every few minutes from a cron job or
+timer. Each pass pushes at most one prompt. Every prompt is one line plus `Reply: Voice / Later`, so one reply
+answers it. There are at most four a wake day:
+
+| Loop | When | Line |
+| --- | --- | --- |
+| pretest | the first span after the wake | Before you look it up: how do you think *topic* works? |
+| explain-back | a focus block ended or a capture landed since the last prompt (one per block), or a long span with no prompt while the person is writing | Explain what you just worked on like to a twelve-year-old. Where did you get stuck? |
+| re-derive | a gap the person named is due: one, three and seven days later, while they are writing | Re-derive this without notes: *gap* What breaks if one part of it changes? |
+| night replay | a wind-down event (or Glide's), or a long day awake | Replay today: one idea you could re-derive from scratch, one you couldn't. |
+
+- **Gaps.** A gap is the person's own phrase, verbatim to the end of the sentence: "I could not explain X", "I
+  couldn't re-derive X", "stuck on X". It is read from Feynman and explain-back answers. Each gap is pushed once
+  at the largest stage that has passed, and a missed stage folds forward.
+- **Cap.** At most four a wake day across all loops. The last slot is kept for the night replay. In the send
+  gate, class `coach` has its own lane (`send_gate.COACH_CAP`), so it never takes a decision ask's slot.
+- **Gating.** Nothing goes out while asleep, in a focus block, in a Glide focus block or in focused mode.
+  Daytime prompts are at least `SETTLE_S` apart. The send gate's quiet and Sleep mode holds apply on top.
+- **Days.** A day keys on the wake event: `jobs.wake_times`, or the person's first message after a quiet gap.
+  Nothing reads a clock time.
+- **Topics.** The pretest uses one `feynman_topics` entry per wake day, in turn. The coach has the same on/off
+  rule as the cue lines: it is off when no topic is set or when `"feynman": false`.
+- **The mark.** `feynman-coach.json` (0600) records only delivered prompts. A held or capped try is retried
+  later and never logged as skipped.
+- **Read back.** `limitless_feynman` returns `coach_today` in words, for example "pretest and explain-back
+  pushed today".
+
 ## Never
 
-No scoring, streaks or XP; a skipped prompt is unlogged; no push of its own and no new job; no clock time; never
-grades an answer; no answer or gap text outside the raw opt-in.
+No scoring, streaks or XP; a skipped prompt is unlogged; no push from the cue lines (only the pushed coach, at
+most four a wake day); no clock time; never grades an answer; no answer or gap text outside the raw opt-in.
 
 ## Example
 
@@ -85,7 +120,7 @@ $ limitless_capture {"text": "Alpha spreads out over time. I could not explain w
 Feynman: relearn why it never runs backwards. Explain it simply now, as if to a friend.
 # read back, a day later
 $ limitless_feynman {}
-{"age_h": 29.0, "evidence_tier": "stale", "label": {"label": "Feynman: one prompt this week, one open gap.", "modality": "self_report", "tier": "T1"}, "modality": "self_report", "value": {"on": true, "open_gaps": "one", "prompts_this_week": ["Feynman: before you read about synthetic topic alpha today, guess the big idea in one line, then check it."], "topics": "set"}}
+{"age_h": 29.0, "evidence_tier": "stale", "label": {"label": "Feynman: one prompt this week, one open gap.", "modality": "self_report", "tier": "T1"}, "modality": "self_report", "value": {"coach_today": "nothing pushed yet today", "on": true, "open_gaps": "one", "prompts_this_week": ["Feynman: before you read about synthetic topic alpha today, guess the big idea in one line, then check it."], "topics": "set"}}
 $ limitless_feynman {} (LIMITLESS_RAW_IN_PROMPT=1)
-{"age_h": 29.0, "evidence_tier": "stale", "label": {"label": "Feynman: one prompt this week, one open gap.", "modality": "self_report", "tier": "T1"}, "modality": "self_report", "value": {"gaps": ["why it never runs backwards"], "on": true, "open_gaps": "one", "prompts_this_week": ["Feynman: before you read about synthetic topic alpha today, guess the big idea in one line, then check it."], "topics": "set"}}
+{"age_h": 29.0, "evidence_tier": "stale", "label": {"label": "Feynman: one prompt this week, one open gap.", "modality": "self_report", "tier": "T1"}, "modality": "self_report", "value": {"coach_today": "nothing pushed yet today", "gaps": ["why it never runs backwards"], "on": true, "open_gaps": "one", "prompts_this_week": ["Feynman: before you read about synthetic topic alpha today, guess the big idea in one line, then check it."], "topics": "set"}}
 ```
