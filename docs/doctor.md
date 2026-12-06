@@ -395,6 +395,7 @@ tool limitless_habit_next: live: answers, with nothing measured behind it yet
 tool limitless_skill_tree: live: answers, with nothing measured behind it yet
 tool limitless_scorecard: off: no scorecard path: set LIMITLESS_SCORECARD or "scorecard" in config.json
 tool limitless_capture: missing: needs its arguments: empty capture: nothing recorded
+tool limitless_meal_draft: missing: nothing drafted: say what was eaten
 tool limitless_catchup: off: no owner session DBs or beacons: set LIMITLESS_OWNER_DBS or LIMITLESS_OWNER_BEACONS (config "owner_dbs" or "owner_beacons")
 tool limitless_body: off: no body file: set "body_file" in config.json
 tool limitless_overnight: off: no work queue: set "work_queue_dir" in config.json

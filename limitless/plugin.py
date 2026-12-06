@@ -26,7 +26,7 @@ from datetime import date
 from typing import Callable
 
 from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, feynman, focus_safe, jobs,
-               jobs_runner, missed_brief,
+               jobs_runner, meal_intake, missed_brief,
                hook_scope, labeler, modes, night_queue, predict_hooks, predict_prepare, predict_push, predict_ripple,
                predict_sanity, predict_store,
                prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
@@ -87,6 +87,10 @@ def _capture(args, now):
     if args.get("kind") == feynman.KIND:
         return feynman.reply(state_dir(), args.get("text"), now)
     return capture.capture(state_dir(), args.get("text"), now)
+
+
+def _meal_draft(args, now):
+    return meal_intake.tool(state_dir(), args, now, config())
 
 
 def _catchup(args, now):
@@ -550,6 +554,17 @@ score, no streak. Read-only; nothing is written or sent."), _experiment, "🧪")
                   "description": "explain_back only for an answer to the explain-back offer, feynman only for an "
                                  "answer to a Feynman prompt; leave it out otherwise."}}, ["text"]),
         _capture, "📝"),
+    "limitless_meal_draft": (_schema(
+        "limitless_meal_draft",
+        "Draft one meal the person says they ate, so they can confirm it with one tap in their meal app. It "
+        "only drafts: it never logs a meal, never estimates calories (the app reads the words on the phone) and "
+        "never says the meal is in the diary. Pass their words verbatim. The same meal typed into the app and "
+        "said here becomes one draft. `action` list says how many drafts wait to go to the phone; flush retries "
+        "delivery.",
+        {"text": {"type": "string", "description": "What was eaten, in the person's words."},
+         "meal": {"type": "string", "enum": list(meal_intake.MEALS), "description": "Only when they said which."},
+         "action": {"type": "string", "enum": list(meal_intake.ACTIONS)}}),
+        _meal_draft, "🍽️"),
     "limitless_catchup": (_schema(
         "limitless_catchup",
         "A short catch-up since the person last wrote to an agent: at most 5 plain lines, TLDR first with at \
