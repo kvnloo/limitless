@@ -7,7 +7,7 @@ from limitless.form import gen_drafts, library, youtube
 HAND = {"back_squat", "deadlift", "romanian_deadlift", "overhead_press", "bench_press", "barbell_row", "pull_up",
         "lunge", "push_up", "biceps_curl"}
 METRIC_PREFIXES = ("top.", "bottom.", "min.", "max.", "lr.top.", "lr.bottom.")
-SET_METRICS = {"velocity_loss_pct", "drift_cm", "ecc_s", "con_s", "rom_cm"}
+SET_METRICS = {"velocity_loss_pct", "drift_cm", "ecc_s", "con_s", "rom_cm", "offset_cm"}
 
 
 class Library(unittest.TestCase):
@@ -28,6 +28,12 @@ class Library(unittest.TestCase):
         for eid, name, template, equipment, track in gen_drafts.CATALOG:
             on_disk = tomllib.loads((library.ROOT / "draft" / f"{eid}.toml").read_text())
             self.assertEqual(on_disk, gen_drafts.draft(eid, name, template, equipment, track), eid)
+
+    def test_a_reading_outside_a_checks_valid_range_is_a_tracking_error_not_a_fault(self):
+        c = next(c for c in self.specs["overhead_press"].checks if c.id == "forearms_vertical")
+        self.assertEqual(c.valid, (0.0, 60.0))
+        self.assertEqual(c.status(20.0), "yellow")
+        self.assertIsNone(c.status(73.0))
 
     def test_every_check_reads_a_metric_the_analysis_computes(self):
         for s in self.specs.values():

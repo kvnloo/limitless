@@ -57,10 +57,21 @@ id = "forearms_vertical"
 metric = "bottom.forearm"
 green = [0, 15]
 yellow = [0, 25]
+valid = [0, 60]          # a forearm over 60° off vertical at the bottom is a lost wrist, not a lift
 weight = 15
 views = ["front", "back", "side"]
 cue = "Stack the wrists over the elbows: the forearms tilted {value:.0f}° off vertical at the bottom."
 good = "Forearms stacked ({value:.0f}° off vertical)."
+
+[[checks]]
+id = "implement_over_elbow"
+metric = "offset_cm"
+green = [0, 5]
+yellow = [0, 8]
+weight = 10
+views = ["front", "back", "side"]
+cue = "Keep the weight over the elbow: the hand sat {value:.0f} cm to the side of it at the bottom."
+good = "Weight stacked over the elbow ({value:.0f} cm off)."
 
 [[checks]]
 id = "lean_back"
