@@ -27,7 +27,8 @@ from typing import Callable
 
 from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, feynman, focus_safe, jobs,
                jobs_runner, missed_brief,
-               hook_scope, labeler, modes, night_queue, prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
+               hook_scope, labeler, modes, night_queue, predict_hooks, predict_prepare, predict_ripple, predict_store,
+               prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
                tools, window_provider)
 from .envelope import missing
 from .prediction import LAG_DAYS as _PREDICTION_LAGS
@@ -239,6 +240,128 @@ def _experiment(args, now):
 
 def _result_tier(args, now):
     return result_tier.tool()
+
+
+def _predict_label(text: str) -> dict:
+    clean = " ".join(w for w in str(text or "ready").replace("_", " ").split() if not any(c.isdigit() for c in w))
+    return {"label": clean or "ready", "tier": "T1", "modality": "derived"}
+
+
+def _now(args, now):
+    st = state_dir()
+    store = predict_store.PredictStore(st, os.environ)
+    refresh = bool(args.get("refresh"))
+    surface = args.get("surface") or "phone"
+    pkt = store.read_now() if not refresh else {}
+    if not pkt:
+        ctx, _kb, _asks, _prop = predict_prepare.build_context(
+            st, now, event_kind="tool_now", surface=surface, at_boundary=True,
+            recent_intents=store.recent_intents(k=2), env=os.environ, bands=_bands(),
+        )
+        pred = store.predict_topk(ctx, top_k=3)
+        cache = store.read_prepare_cache()
+        pkt = predict_prepare.build_now_packet(ctx, pred, cache, now=now, mode=predict_store.predict_mode(env=os.environ))
+        if refresh:
+            pkt = store.write_now(pkt)
+    protected = bool(pkt.get("flow_protected"))
+    lab = "flow protected stay quiet" if protected else f"limitless now {pkt.get('mode') or 'off'}"
+    return {
+        "value": pkt,
+        "modality": "derived",
+        "age_h": None,
+        "evidence_tier": "indirect",
+        "label": _predict_label(lab),
+    }
+
+
+def _predict(args, now):
+    st = state_dir()
+    store = predict_store.PredictStore(st, os.environ)
+    surface = args.get("surface") or "phone"
+    do_prepare = bool(args.get("prepare"))
+    do_ripple = bool(args.get("publish_ripple"))
+    do_train = bool(args.get("train"))
+    force_ripple = bool(args.get("force_ripple"))
+    mode = predict_store.predict_mode(env=os.environ)
+
+    trained = store.retrain(now=now) if do_train else None
+    if do_prepare or do_ripple:
+        res = predict_prepare.run_cycle(
+            st,
+            now=now,
+            event_kind="tool_predict",
+            surface=surface,
+            at_boundary=True,
+            do_prepare=True,
+            publish_ripple_fn=(
+                (lambda **kw: predict_ripple.publish_now_card(**dict(kw, force=force_ripple)))
+                if do_ripple else None
+            ),
+            env=os.environ,
+            bands=_bands(),
+        )
+        pred = res["prediction"]
+        cache = res["prepare_cache"]
+        ripple_out = res["ripple"]
+    else:
+        ctx, _kb, _asks, _prop = predict_prepare.build_context(
+            st, now, event_kind="tool_predict", surface=surface, at_boundary=True,
+            recent_intents=store.recent_intents(k=2), env=os.environ, bands=_bands(),
+        )
+        pred = store.predict_topk(ctx, top_k=3)
+        cache = store.read_prepare_cache()
+        ripple_out = None
+
+    top_intent = pred.get("top_intent") or "stay_silent"
+    val = {
+        "mode": mode,
+        "prediction": {k: pred[k] for k in ("prediction_id", "source", "top_intent", "top_p",
+                                            "surface_allowed", "surface_threshold", "silence_reason", "topk")},
+        "prepared": cache.get("items") if isinstance(cache, dict) else {},
+        "abab": store.abab_summary(),
+        "trained": trained,
+        "ripple": ripple_out,
+    }
+    return {
+        "value": val,
+        "modality": "derived",
+        "age_h": None,
+        "evidence_tier": "indirect",
+        "label": _predict_label(top_intent),
+    }
+
+
+def _predict_feedback(args, now):
+    st = state_dir()
+    store = predict_store.PredictStore(st, os.environ)
+    pred_id = args.get("prediction_id")
+    outcome = args.get("outcome")
+    latency_ms = args.get("latency_ms")
+    if outcome is not None:
+        if not isinstance(pred_id, str) or not pred_id.strip():
+            now_pkt = store.read_now()
+            active = now_pkt.get("active_prediction") if isinstance(now_pkt.get("active_prediction"), dict) else {}
+            pred_id = active.get("prediction_id") or "unknown"
+        fb = store.record_feedback(ts=now, prediction_id=str(pred_id), outcome=str(outcome), latency_ms=latency_ms)
+        if args.get("retrain"):
+            fb["retrained"] = store.retrain(now=now)
+        fb["abab"] = store.abab_summary()
+        return {
+            "value": fb,
+            "modality": "derived",
+            "age_h": None,
+            "evidence_tier": "direct",
+            "label": _predict_label(f"feedback {outcome}"),
+        }
+    summary = store.abab_summary()
+    cal_status = (summary.get("calibration") or {}).get("status") or "uncalibrated"
+    return {
+        "value": summary,
+        "modality": "derived",
+        "age_h": None,
+        "evidence_tier": "indirect",
+        "label": _predict_label(f"calibration {cal_status}"),
+    }
 
 
 def _card_view(args, now):
@@ -715,6 +838,40 @@ Each replaced result leaves one content-free audit row (the glob and the count, 
 {filter (on or off), tool_globs and raw_numbers_opt_in in words, host_hook (known, or unknown when this host has \
 no transform_tool_result hook)}; modality derived, age_h null, a digit-free T1 label. Never names a glob or a \
 tool. Read-only; nothing is written or sent."), _result_tier, "🔢"),
+    "limitless_now": (_schema(
+        "limitless_now",
+        "Live NOW state packet shared by phone sessions, Studio agents, and the Ripple dashboard: current Limitless "
+        "flow protection state, Studio Kanban lane counts, active prediction, prepared next moves, and calibration. "
+        "Read-only by default; pass refresh: true to persist an updated now.json.",
+        properties={
+            "refresh": {"type": "boolean", "description": "Persist an updated now.json snapshot (default false)."},
+            "surface": {"type": "string", "description": "Active surface label (phone, ripple, desktop)."},
+        }), _now, "🧭"),
+    "limitless_predict": (_schema(
+        "limitless_predict",
+        "Hermes-backend next-intent predictor and speculative prepare cache for phone + Studio Ripple workflows. "
+        "Respects Limitless sleep, quiet, focus-block, and focused-mode silence gates (stay_silent by default when "
+        "protected). Pass prepare: true to pre-warm artifacts, publish_ripple: true to update the Ripple live card, "
+        "or train: true to run chronological holdout evaluation for the online ranker.",
+        properties={
+            "prepare": {"type": "boolean", "description": "Run speculative prepare into prepare_cache.json."},
+            "publish_ripple": {"type": "boolean", "description": "Publish deduplicated limitless-now card to Ripple."},
+            "force_ripple": {"type": "boolean", "description": "Force Ripple card publish even if unchanged."},
+            "train": {"type": "boolean", "description": "Retrain the holdout-gated online ranker on local episodes."},
+            "surface": {"type": "string", "description": "Active surface label (phone, ripple, desktop)."},
+        }), _predict, "⚡"),
+    "limitless_predict_feedback": (_schema(
+        "limitless_predict_feedback",
+        "Record a 1-tap human outcome (committed, edited, dismissed, undone, expired) for a Limitless prediction, "
+        "updating online silence-threshold calibration and training episodes; omit outcome to read the ABAB holdout "
+        "and calibration summary read-only.",
+        properties={
+            "prediction_id": {"type": "string", "description": "Prediction id to record feedback for."},
+            "outcome": {"type": "string", "enum": ["committed", "edited", "dismissed", "undone", "expired"],
+                        "description": "Human outcome for the prediction."},
+            "latency_ms": {"type": "number", "description": "Optional decision latency in milliseconds."},
+            "retrain": {"type": "boolean", "description": "Retrain the holdout-gated ranker after recording."},
+        }), _predict_feedback, "🎯"),
 }
 
 
@@ -769,9 +926,17 @@ def register(ctx) -> None:
         # while phone Sleep mode says the owner is asleep, every turn (any domain: not scoped) gets the one
         # autonomy line (autonomy.py, docs/night-autonomy.md); otherwise this hook adds nothing
         ctx.register_hook("pre_llm_call", autonomy.make_pre_llm_call(clock=lambda: time.time()))
-    # bedtime capture (off unless config bedtime_capture is "on"): an admitted message in an asleep or
-    # wind_down window is saved for tomorrow and acknowledged; any error lets it through to the agent
-    ctx.register_hook("post_gateway_admission", bedtime.make_post_gateway_admission(clock=lambda: time.time()))
+    # bedtime capture (off unless config bedtime_capture is "on") + predictive admission observer composed into
+    # one post_gateway_admission hook so bedtime capture's return contract stays primary and single-hooked
+    _bedtime_hook = bedtime.make_post_gateway_admission(clock=lambda: time.time())
+    _predict_admit = predict_hooks.make_hooks(clock=lambda: time.time())["post_gateway_admission"]
+
+    def _post_gateway_admission(**kwargs):
+        out = _bedtime_hook(**kwargs)
+        _predict_admit(**kwargs)
+        return out
+
+    ctx.register_hook("post_gateway_admission", _post_gateway_admission)
     # focus safe (off unless config focus_safe is "warn"): a shell command that drives the person's phone or
     # desktop instead of an agent display gets one content-free audit line; it never blocks or rewrites args
     ctx.register_hook("pre_tool_call", focus_safe.make_pre_tool_call(clock=lambda: time.time()))
@@ -789,3 +954,6 @@ def register(ctx) -> None:
     # the plugin's decision window as Hermes' cron window provider, when the host has register_window_provider
     # and config window_provider is not off; held jobs wait for their window; never raises (window_provider.py)
     window_provider.register(ctx)
+    # phone-first + Studio Ripple predictive loop hooks (off unless config predict_loop is shadow|prepare|ripple;
+    # zero pre_llm_call hooks -> 0 B prompt rot; fail-open; feature-detected against host VALID_HOOKS)
+    predict_hooks.register(ctx, clock=lambda: time.time(), skip_hooks=("post_gateway_admission",))

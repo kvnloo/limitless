@@ -83,6 +83,7 @@ class Handlers(unittest.TestCase):
                         "limitless_phase", "limitless_explain_back", "limitless_experiment", "limitless_feynman",
                         "limitless_focus_safe", "limitless_skill_tree", "limitless_breathing",
                         "limitless_palace", "limitless_outages", "limitless_result_tier",
+                        "limitless_now", "limitless_predict", "limitless_predict_feedback",
                         "limitless_delivery", "limitless_uptime", "limitless_missed_brief",
                         "limitless_sleep_coverage"):  # own T1 words; the
                 continue                     # fixture has no body_file, work queue, rides, sleep or AW data;

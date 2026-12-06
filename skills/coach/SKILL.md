@@ -68,6 +68,9 @@ Every coaching turn runs these four steps in order, and stops wherever the perso
 | Show me today's card, the week or the skill tree | limitless_card_view |
 | Is the focus guard on? | limitless_focus_safe |
 | Are health tools' raw numbers kept out of the prompt? | limitless_result_tier |
+| What is my shared live NOW state across phone and Ripple? | limitless_now |
+| What next move is predicted and pre-warmed right now? | limitless_predict |
+| Record my one-tap reply or check prediction calibration | limitless_predict_feedback |
 
 Writes are few and named: `limitless_capture` appends what the person said, and `limitless_habit`
 starts a week or locks a prediction only with `confirm: true`. Every other tool only reads.

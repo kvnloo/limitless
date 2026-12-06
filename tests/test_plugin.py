@@ -22,8 +22,8 @@ FIX = ROOT / "tests" / "fixtures" / "state"
 CARD = ROOT / "tests" / "fixtures" / "scorecard" / "scorecard.md"
 NOW = 1894708800.0  # fixture clock
 TOOLS = ["limitless_anki", "limitless_app_candidates", "limitless_autonomy", "limitless_blocks", "limitless_body", "limitless_breathing", "limitless_capture", "limitless_card_view", "limitless_catchup", "limitless_delivery", "limitless_experiment", "limitless_explain_back", "limitless_feed_reflex", "limitless_feynman", "limitless_flow_ledger", "limitless_flow_metrics", "limitless_focus_safe",
-         "limitless_habit", "limitless_habit_next", "limitless_ideas", "limitless_loop", "limitless_missed_brief", "limitless_naps", "limitless_night_queue", "limitless_outages", "limitless_overnight",
-         "limitless_palace", "limitless_phase",          "limitless_presleep_hr", "limitless_priorities", "limitless_propose", "limitless_quiet", "limitless_result_tier", "limitless_rides", "limitless_schedule", "limitless_scorecard", "limitless_skill_tree", "limitless_sleep", "limitless_sleep_coverage", "limitless_sleep_debt", "limitless_state",
+         "limitless_habit", "limitless_habit_next", "limitless_ideas", "limitless_loop", "limitless_missed_brief", "limitless_naps", "limitless_night_queue", "limitless_now", "limitless_outages", "limitless_overnight",
+         "limitless_palace", "limitless_phase", "limitless_predict", "limitless_predict_feedback", "limitless_presleep_hr", "limitless_priorities", "limitless_propose", "limitless_quiet", "limitless_result_tier", "limitless_rides", "limitless_schedule", "limitless_scorecard", "limitless_skill_tree", "limitless_sleep", "limitless_sleep_coverage", "limitless_sleep_debt", "limitless_state",
          "limitless_status", "limitless_uptime", "limitless_window"]
 FIELDS = {"value", "modality", "age_h", "evidence_tier"}
 
@@ -267,8 +267,20 @@ class Wiring(unittest.TestCase):
 
     def test_the_six_tools_and_the_hook(self):
         self.assertEqual(sorted(self.ctx.tools), TOOLS)
-        self.assertEqual(sorted(self.ctx.hooks), ["post_gateway_admission", "pre_llm_call", "pre_tool_call",
-                                                  "transform_tool_result"])
+        self.assertEqual(sorted(self.ctx.hooks), [
+            "gateway_platform_event",
+            "kanban_task_blocked",
+            "kanban_task_completed",
+            "on_session_end",
+            "on_session_open",
+            "on_session_prompt_settled",
+            "post_approval_response",
+            "post_gateway_admission",
+            "post_llm_call",
+            "pre_llm_call",
+            "pre_tool_call",
+            "transform_tool_result",
+        ])
 
     def test_every_tool_returns_an_envelope(self):
         st = Path(self.tmp.name)
