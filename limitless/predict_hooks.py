@@ -22,13 +22,14 @@ import time
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 from . import one_tap, predict_prepare, predict_ripple
-from .predict_store import PredictStore, normalize_surface, predict_mode
+from .predict_store import PredictStore, commit_execute_enabled, normalize_surface, predict_mode
 from .state_reader import state_dir
 
 logger = logging.getLogger(__name__)
 
 HOST_MODULE = "hermes_cli.plugins"
 PREDICT_HOOKS: Tuple[str, ...] = (
+    "pre_gateway_dispatch",
     "post_gateway_admission",
     "post_llm_call",
     "on_session_open",
@@ -39,6 +40,9 @@ PREDICT_HOOKS: Tuple[str, ...] = (
     "kanban_task_blocked",
     "gateway_platform_event",
 )
+
+DISMISS_REPLY = "Dismissed — raising silence bar."
+SNOOZE_REPLY = "Snoozed for later."
 
 _POSITIVE_REACTIONS = frozenset({"+1", "thumbsup", "👍", "🔥", "❤️", "✅", "check", "white_check_mark"})
 _NEGATIVE_REACTIONS = frozenset({"-1", "thumbsdown", "👎", "❌", "x", "🔕", "🔇"})
@@ -123,7 +127,36 @@ def make_hooks(
                 env=e,
             )
 
-    def post_gateway_admission(text=None, platform=None, source=None, **kwargs) -> None:
+    def pre_gateway_dispatch(event=None, text=None, **kwargs) -> Optional[dict]:
+        """Rewrite a bare 1-tap 'Commit' into the fresh pre-warmed commit_prompt when opted in."""
+        try:
+            ok, _mode, e = _active(env)
+            if not ok or not commit_execute_enabled(env=e):
+                return None
+            raw_text = text if isinstance(text, str) else getattr(event, "text", None)
+            if not isinstance(raw_text, str) or one_tap.parse(raw_text, ("Commit",)) != "Commit":
+                return None
+            now = clock()
+            st = state_dir(e)
+            store = PredictStore(st, e)
+            now_pkt = store.read_now()
+            flow = now_pkt.get("flow") if isinstance(now_pkt.get("flow"), Mapping) else {}
+            if flow.get("asleep") is True or flow.get("window") == "wind_down":
+                return None
+            art = store.active_prepared(now=now)
+            if art is None:
+                return None
+            pred_id = str(art.get("prediction_id") or "")
+            if not store.consume_prediction(pred_id, now=now, action="commit"):
+                return None
+            store.record_feedback(ts=now, prediction_id=pred_id, outcome="committed")
+            rewritten = f"[Limitless Commit:{art['intent']}] {art['commit_prompt']}"
+            return {"action": "rewrite", "text": rewritten}
+        except Exception:
+            logger.debug("limitless.predict pre_gateway_dispatch skipped", exc_info=True)
+            return None
+
+    def post_gateway_admission(text=None, platform=None, source=None, **kwargs) -> Optional[dict]:
         try:
             ok, _mode, e = _active(env)
             if not ok:
@@ -132,6 +165,22 @@ def make_hooks(
             st = state_dir(e)
             store = PredictStore(st, e)
             surf = normalize_surface(platform or source or "phone")
+
+            # Fast zero-LLM-token Dismiss / Snooze when commit execution is opted in and a fresh move is active.
+            if commit_execute_enabled(env=e) and isinstance(text, str):
+                fast_choice = one_tap.parse(text, ("Dismiss", "Snooze"))
+                if fast_choice in ("Dismiss", "Snooze"):
+                    art = store.active_prepared(now=now)
+                    if art is not None:
+                        pred_id = str(art.get("prediction_id") or "")
+                        if store.consume_prediction(pred_id, now=now, action=fast_choice.lower()):
+                            outcome = "dismissed" if fast_choice == "Dismiss" else "expired"
+                            store.record_feedback(ts=now, prediction_id=pred_id, outcome=outcome)
+                            return {
+                                "action": "handled",
+                                "reply": DISMISS_REPLY if fast_choice == "Dismiss" else SNOOZE_REPLY,
+                            }
+
             fb = _maybe_record_one_tap_reply(store, text, now)
             actual = None
             if fb is None and isinstance(text, str) and text.strip():
@@ -268,6 +317,7 @@ def make_hooks(
         return None
 
     return {
+        "pre_gateway_dispatch": pre_gateway_dispatch,
         "post_gateway_admission": post_gateway_admission,
         "post_llm_call": post_llm_call,
         "on_session_open": on_session_open,

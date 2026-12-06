@@ -478,7 +478,7 @@ def run_cycle(
     if actual_intent is not None:
         store.record_episode(ts=ts, ctx=ctx, actual_intent=actual_intent, prediction=prediction)
 
-    should_prepare = (mode in ("prepare", "ripple")) if do_prepare is None else bool(do_prepare)
+    should_prepare = (mode in ("prepare", "ripple", "active")) if do_prepare is None else bool(do_prepare)
     if should_prepare and not flow_protected(ctx["flow"])[0]:
         cache = prepare_candidates(
             store,
@@ -494,7 +494,7 @@ def run_cycle(
 
     now_pkt = store.write_now(build_now_packet(ctx, prediction, cache, now=ts, mode=mode))
     ripple_out = None
-    if publish_ripple_fn is not None and (mode == "ripple" or do_prepare):
+    if publish_ripple_fn is not None and (mode in ("ripple", "active") or do_prepare):
         ripple_out = publish_ripple_fn(
             store=store,
             now_packet=now_pkt,
@@ -515,11 +515,15 @@ def run_cycle(
                 surface="ripple",
                 outcome="shown",
             )
+    auto_trained = None
+    if event_kind in ("session_end", "post_llm_call"):
+        auto_trained = store.maybe_auto_retrain(now=ts)
     return {
         "now": now_pkt,
         "prediction": prediction,
         "prepare_cache": cache,
         "ripple": ripple_out,
+        "auto_trained": auto_trained,
     }
 
 

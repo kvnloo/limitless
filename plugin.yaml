@@ -52,6 +52,7 @@ provides_tools:
   - limitless_predict_feedback
 provides_hooks:
   - pre_llm_call
+  - pre_gateway_dispatch
   - post_gateway_admission
   - pre_tool_call
   - transform_tool_result

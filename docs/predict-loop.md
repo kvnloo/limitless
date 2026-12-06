@@ -12,6 +12,12 @@ Studio acting as the server and Ripple (`:43260`) as the live dashboard.
 | `shadow` (Phase 1) | Captures semantic episodes, updates live `NOW` packet (`now.json`), logs shadow predictions, and learns from 1-tap feedback / reactions without preparing or posting to Ripple. |
 | `prepare` (Phase 2a) | Adds off-thread speculative prepare (`prepare_cache.json`) for top intents above `PREPARE_THRESHOLD` (`0.22`). |
 | `ripple` (Phase 2b) | Also publishes deduplicated `limitless-now` cards to Ripple's `$HERMES_HOME/ripple/agent.jsonl` store when flow rules allow. |
+| `active` (Phase 3) | Enables full closed loop: bare 1-tap `Commit` rewrites directly into the pre-warmed `commit_prompt` via `pre_gateway_dispatch` (one-shot consumed), bare `Dismiss`/`Snooze` settles in `post_gateway_admission` with zero LLM call, and opportunistic holdout retraining runs automatically when new episodes accumulate. |
+
+Optional switches:
+- `predict_commit_execute`: `"on"` enables 1-tap `Commit` execution + zero-token `Dismiss`/`Snooze` in `ripple` mode too (implicit in `active`).
+- `predict_phone_push`: `"on"` opts in to flow-boundary 1-tap phone nudges gated through `limitless/send_gate.py` (`DAILY_CAP`, `12h` dedupe, `Why now:` line, sleep/quiet/focus-block holds).
+- `limitless_predict(sanity_check=True)`: runs all 7 read-only runtime invariants (`private_permissions`, `no_corrupt_jsonl`, `no_raw_text_leak`, `prepare_contract`, `calibration_bounds`, `holdout_integrity`, `flow_gate_integrity`).
 
 ## Core Invariants
 

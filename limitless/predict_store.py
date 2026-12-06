@@ -35,8 +35,13 @@ RANKER_FILE = "ranker.json"
 RIPPLE_CARD_FILE = "ripple-card.json"
 
 MODE_KEY = "predict_loop"
-MODES = ("off", "shadow", "prepare", "ripple")
+COMMIT_EXEC_KEY = "predict_commit_execute"
+PHONE_PUSH_KEY = "predict_phone_push"
+MODES = ("off", "shadow", "prepare", "ripple", "active")
 DEFAULT_MODE = "off"
+CONSUMED_FILE = "consumed.json"
+AUTO_RETRAIN_MIN_NEW = 10
+AUTO_RETRAIN_INTERVAL_S = 3600.0
 
 EPISODE_SCHEMA = "limitless.predict.episode.v1"
 SHADOW_SCHEMA = "limitless.predict.shadow.v1"
@@ -81,7 +86,7 @@ def count_word(n: int, singular: str, plural: Optional[str] = None) -> str:
 
 
 def predict_mode(cfg: Optional[Mapping[str, Any]] = None, env: Optional[Mapping[str, str]] = None) -> str:
-    """Normalized ``predict_loop`` mode: off | shadow | prepare | ripple (default off)."""
+    """Normalized ``predict_loop`` mode: off | shadow | prepare | ripple | active (default off)."""
     e = os.environ if env is None else env
     override = e.get("LIMITLESS_PREDICT_LOOP")
     if isinstance(override, str) and override.strip().lower() in MODES:
@@ -91,6 +96,30 @@ def predict_mode(cfg: Optional[Mapping[str, Any]] = None, env: Optional[Mapping[
     if isinstance(val, str) and val.strip().lower() in MODES:
         return val.strip().lower()
     return DEFAULT_MODE
+
+
+def commit_execute_enabled(cfg: Optional[Mapping[str, Any]] = None, env: Optional[Mapping[str, str]] = None) -> bool:
+    """True when bare 1-tap Commit/Dismiss/Snooze execution is opted in (mode 'active' or predict_commit_execute='on')."""
+    e = os.environ if env is None else env
+    override = e.get("LIMITLESS_PREDICT_COMMIT_EXECUTE")
+    if isinstance(override, str) and override.strip().lower() in ("on", "off"):
+        return override.strip().lower() == "on"
+    if predict_mode(cfg, e) == "active":
+        return True
+    c = config(e) if cfg is None else cfg
+    val = c.get(COMMIT_EXEC_KEY) if isinstance(c, Mapping) else None
+    return isinstance(val, str) and val.strip().lower() == "on"
+
+
+def phone_push_enabled(cfg: Optional[Mapping[str, Any]] = None, env: Optional[Mapping[str, str]] = None) -> bool:
+    """True when flow-gated 1-tap phone nudges are explicitly opted in (predict_phone_push='on')."""
+    e = os.environ if env is None else env
+    override = e.get("LIMITLESS_PREDICT_PHONE_PUSH")
+    if isinstance(override, str) and override.strip().lower() in ("on", "off"):
+        return override.strip().lower() == "on"
+    c = config(e) if cfg is None else cfg
+    val = c.get(PHONE_PUSH_KEY) if isinstance(c, Mapping) else None
+    return isinstance(val, str) and val.strip().lower() == "on"
 
 
 def predict_dir(base_state: Optional[Path] = None, env: Optional[Mapping[str, str]] = None) -> Path:
@@ -445,6 +474,59 @@ class PredictStore:
     def ripple_card_path(self) -> Path:
         return self.root / RIPPLE_CARD_FILE
 
+    @property
+    def consumed_path(self) -> Path:
+        return self.root / CONSUMED_FILE
+
+    def is_consumed(self, prediction_id: str) -> bool:
+        if not prediction_id:
+            return True
+        doc = _read_json(self.consumed_path, {})
+        ids = doc.get("ids") if isinstance(doc, Mapping) else None
+        return isinstance(ids, Mapping) and prediction_id in ids
+
+    def consume_prediction(self, prediction_id: str, *, now: float, action: str) -> bool:
+        """Mark prediction_id consumed once (returns False if already consumed — prevents double-fire)."""
+        if not prediction_id:
+            return False
+        doc = _read_json(self.consumed_path, {})
+        ids = dict(doc.get("ids") or {}) if isinstance(doc, Mapping) else {}
+        if prediction_id in ids:
+            return False
+        ids[prediction_id] = {"at": round(float(now), 3), "action": _sanitize_token(action)}
+        # Keep bounded to the newest 200 consumed ids.
+        if len(ids) > 200:
+            keep = sorted(ids.items(), key=lambda kv: float((kv[1] or {}).get("at") or 0.0))[-200:]
+            ids = dict(keep)
+        _write_private_json(self.consumed_path, {"ids": ids})
+        return True
+
+    def active_prepared(self, *, now: float) -> Optional[Dict[str, Any]]:
+        """Return the unconsumed, non-expired top prepared artifact for the active prediction, else None."""
+        now_pkt = self.read_now()
+        active = now_pkt.get("active_prediction") if isinstance(now_pkt.get("active_prediction"), Mapping) else {}
+        pred_id = active.get("prediction_id")
+        if not isinstance(pred_id, str) or not pred_id or self.is_consumed(pred_id):
+            return None
+        cache = self.read_prepare_cache()
+        items = cache.get("items") if isinstance(cache.get("items"), Mapping) else {}
+        if not items:
+            return None
+        # Prefer the active prediction's top_intent, else highest-p fresh prepared item.
+        candidates: List[Dict[str, Any]] = []
+        top_intent = active.get("top_intent")
+        if isinstance(top_intent, str) and top_intent in items and isinstance(items[top_intent], Mapping):
+            candidates.append(dict(items[top_intent]))
+        for k, v in items.items():
+            if k != top_intent and isinstance(v, Mapping):
+                candidates.append(dict(v))
+        for art in candidates:
+            exp = float(art.get("expires_at") or 0.0)
+            if exp > float(now) and isinstance(art.get("commit_prompt"), str) and art["commit_prompt"].strip():
+                art["prediction_id"] = pred_id
+                return art
+        return None
+
     def read_episodes(self, limit: int = MAX_READ_LINES) -> List[Dict[str, Any]]:
         return _read_jsonl(self.episodes_path, limit=limit)
 
@@ -619,6 +701,28 @@ class PredictStore:
     def retrain(self, *, now: float, min_episodes: int = MIN_TRAIN_EPISODES) -> Dict[str, Any]:
         model = train_ranker(self.read_episodes(), now=now, min_episodes=min_episodes)
         return self.write_ranker(model)
+
+    def maybe_auto_retrain(
+        self,
+        *,
+        now: float,
+        min_episodes: int = MIN_TRAIN_EPISODES,
+        min_new: int = AUTO_RETRAIN_MIN_NEW,
+        min_interval_s: float = AUTO_RETRAIN_INTERVAL_S,
+    ) -> Optional[Dict[str, Any]]:
+        """Opportunistically retrain when enough new labeled episodes arrived and cooldown elapsed."""
+        eps = self.read_episodes()
+        n = len([e for e in eps if e.get("actual_intent") in INTENTS])
+        if n < min_episodes:
+            return None
+        prev = self.read_ranker()
+        prev_n = int(prev.get("episodes") or 0)
+        prev_at = float(prev.get("trained_at") or 0.0)
+        if prev_at > 0 and (float(now) - prev_at) < min_interval_s:
+            return None
+        if prev_n > 0 and (n - prev_n) < min_new:
+            return None
+        return self.retrain(now=now, min_episodes=min_episodes)
 
     def abab_summary(self) -> Dict[str, Any]:
         """ABAB holdout & live-feedback summary (strictly aggregate, no raw text)."""

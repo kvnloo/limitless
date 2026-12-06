@@ -27,7 +27,8 @@ from typing import Callable
 
 from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, feynman, focus_safe, jobs,
                jobs_runner, missed_brief,
-               hook_scope, labeler, modes, night_queue, predict_hooks, predict_prepare, predict_ripple, predict_store,
+               hook_scope, labeler, modes, night_queue, predict_hooks, predict_prepare, predict_push, predict_ripple,
+               predict_sanity, predict_store,
                prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
                tools, window_provider)
 from .envelope import missing
@@ -281,6 +282,8 @@ def _predict(args, now):
     do_prepare = bool(args.get("prepare"))
     do_ripple = bool(args.get("publish_ripple"))
     do_train = bool(args.get("train"))
+    do_sanity = bool(args.get("sanity_check"))
+    preview_push = bool(args.get("preview_phone_push"))
     force_ripple = bool(args.get("force_ripple"))
     mode = predict_store.predict_mode(env=os.environ)
 
@@ -300,6 +303,7 @@ def _predict(args, now):
             env=os.environ,
             bands=_bands(),
         )
+        now_pkt = res["now"]
         pred = res["prediction"]
         cache = res["prepare_cache"]
         ripple_out = res["ripple"]
@@ -310,24 +314,52 @@ def _predict(args, now):
         )
         pred = store.predict_topk(ctx, top_k=3)
         cache = store.read_prepare_cache()
+        now_pkt = store.read_now() or predict_prepare.build_now_packet(ctx, pred, cache, now=now, mode=mode)
         ripple_out = None
+
+    sanity = predict_sanity.run_sanity_check(st, now=now, env=os.environ) if do_sanity else None
+    phone_push = None
+    if preview_push:
+        art = store.active_prepared(now=now)
+        if art is None:
+            items = cache.get("items") if isinstance(cache, dict) else {}
+            top_i = pred.get("top_intent")
+            if isinstance(items, dict) and top_i in items:
+                art = dict(items[top_i], prediction_id=pred.get("prediction_id"))
+        phone_push = predict_push.evaluate_phone_nudge(
+            store=store,
+            now_packet=now_pkt,
+            prediction=pred,
+            artifact=art,
+            now=now,
+            env=os.environ,
+            dry_run=True,
+        )
 
     top_intent = pred.get("top_intent") or "stay_silent"
     val = {
         "mode": mode,
+        "commit_execute": predict_store.commit_execute_enabled(env=os.environ),
+        "phone_push_enabled": predict_store.phone_push_enabled(env=os.environ),
         "prediction": {k: pred[k] for k in ("prediction_id", "source", "top_intent", "top_p",
                                             "surface_allowed", "surface_threshold", "silence_reason", "topk")},
         "prepared": cache.get("items") if isinstance(cache, dict) else {},
         "abab": store.abab_summary(),
         "trained": trained,
         "ripple": ripple_out,
+        "phone_push": phone_push,
+        "sanity": sanity,
     }
+    label_word = (
+        ("sanity check ok" if sanity["ok"] else "sanity check needs attention")
+        if sanity is not None else top_intent
+    )
     return {
         "value": val,
         "modality": "derived",
         "age_h": None,
         "evidence_tier": "indirect",
-        "label": _predict_label(top_intent),
+        "label": _predict_label(label_word),
     }
 
 
@@ -858,6 +890,8 @@ tool. Read-only; nothing is written or sent."), _result_tier, "🔢"),
             "publish_ripple": {"type": "boolean", "description": "Publish deduplicated limitless-now card to Ripple."},
             "force_ripple": {"type": "boolean", "description": "Force Ripple card publish even if unchanged."},
             "train": {"type": "boolean", "description": "Retrain the holdout-gated online ranker on local episodes."},
+            "sanity_check": {"type": "boolean", "description": "Run all seven read-only predictive-loop sanity invariants."},
+            "preview_phone_push": {"type": "boolean", "description": "Dry-run the send_gate-backed 1-tap phone nudge."},
             "surface": {"type": "string", "description": "Active surface label (phone, ripple, desktop)."},
         }), _predict, "⚡"),
     "limitless_predict_feedback": (_schema(
@@ -933,8 +967,9 @@ def register(ctx) -> None:
 
     def _post_gateway_admission(**kwargs):
         out = _bedtime_hook(**kwargs)
-        _predict_admit(**kwargs)
-        return out
+        if out is not None:
+            return out
+        return _predict_admit(**kwargs)
 
     ctx.register_hook("post_gateway_admission", _post_gateway_admission)
     # focus safe (off unless config focus_safe is "warn"): a shell command that drives the person's phone or

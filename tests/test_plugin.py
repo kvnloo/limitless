@@ -277,6 +277,7 @@ class Wiring(unittest.TestCase):
             "post_approval_response",
             "post_gateway_admission",
             "post_llm_call",
+            "pre_gateway_dispatch",
             "pre_llm_call",
             "pre_tool_call",
             "transform_tool_result",
