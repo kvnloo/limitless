@@ -431,6 +431,9 @@ tool limitless_schedule: live: answers from direct evidence
 tool limitless_card_view: off: no card dir set (config card_dir): the card is rendered only
 tool limitless_focus_safe: off: the focus guard is off (config focus_safe)
 tool limitless_result_tier: off: no health tools listed (config t0_tools)
+tool limitless_now: live: answers from a proxy
+tool limitless_predict: live: answers from a proxy
+tool limitless_predict_feedback: live: answers from a proxy
 NOOP MCP: off: no noop_mcp set
 cron window provider: live: host support not checked (set hermes_agent_dir); the window now is peak
 host job scripts: off: no host scripts dir set (config host_scripts_dir)

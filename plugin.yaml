@@ -47,8 +47,20 @@ provides_tools:
   - limitless_card_view
   - limitless_focus_safe
   - limitless_result_tier
+  - limitless_now
+  - limitless_predict
+  - limitless_predict_feedback
 provides_hooks:
   - pre_llm_call
+  - pre_gateway_dispatch
   - post_gateway_admission
   - pre_tool_call
   - transform_tool_result
+  - post_llm_call
+  - on_session_open
+  - on_session_end
+  - post_approval_response
+  - on_session_prompt_settled
+  - kanban_task_completed
+  - kanban_task_blocked
+  - gateway_platform_event
