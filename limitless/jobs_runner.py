@@ -1336,8 +1336,12 @@ def run_once(state_dir, now: float, push: Optional[Callable[[str, str], object]]
     if only is None:   # the voice MIQ is no cron_spec job (it sends nothing and has no spec): full pass only
         from . import voice_miq as _voice_miq   # voice_miq reads MIQ_QUESTION and SENT_LOG from here
         voice = _voice_miq.run(state_dir, now, env=env, home=home, dry_run=dry_run)   # None (no row) when off
+    form = None
+    if only is None:   # the Form workout offer is no cron_spec job (an event offer, one a day): full pass only
+        from . import form_flow as _form_flow   # form_flow uses _read_pass, _push and SENT_LOG from here
+        form = _form_flow.run(state_dir, now, push=push, dry_run=dry_run, env=env, home=home, tz=tz, today=today)
     if runs(jobs.OUTAGE_RECAP.name):
         from . import outage_recap_job as _recap   # outage_recap_job uses _push and _write_mark from here
         recap = _recap.run(state_dir, now, push=push, dry_run=dry_confirm, env=env, home=home, tz=tz,   # None when off
                            wait=_confirm.RECAP_WAITS if _confirmed else None)   # never two pushes in one pass
-    return rows + [r for r in (noop, apps, ranked, sender, fit, confirm_row, voice, recap) if r is not None]
+    return rows + [r for r in (noop, apps, ranked, sender, fit, confirm_row, voice, form, recap) if r is not None]
