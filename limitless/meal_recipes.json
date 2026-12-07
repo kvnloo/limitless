@@ -1,0 +1,900 @@
+[
+  {
+    "id": "super-veggie",
+    "name": "Super Veggie lentil bowl",
+    "region": "Blueprint",
+    "source": "https://protocol-museum.bryanjohnson.com",
+    "source_ref": 1,
+    "effort_min": 26,
+    "active_min": 13,
+    "dishes": 2,
+    "health_score": 0.99,
+    "taste_score": 0.77,
+    "comfort_score": 0.57,
+    "key_ingredients": [
+      "lentils",
+      "broccoli",
+      "cauliflower",
+      "mushrooms"
+    ],
+    "reason": "black lentils, cruciferous vegetables and a sharp lime dressing",
+    "comfort_swap": null,
+    "ingredients": [
+      "1½ cups cooked black lentils",
+      "2 cups broccoli florets",
+      "2 cups cauliflower florets",
+      "1 cup sliced shiitake",
+      "1 garlic clove and 1 tsp grated ginger",
+      "1 lime",
+      "1 tsp cumin",
+      "1 tbsp extra-virgin olive oil"
+    ],
+    "steps": [
+      "Steam the florets and mushrooms until tender but not soft. Warm the lentils with a splash of water.",
+      "Whisk grated garlic and ginger with the cumin, lime juice and olive oil; toss through both bowls."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "nutty-berry-pudding",
+    "name": "Nutty berry pudding",
+    "region": "Blueprint",
+    "source": "https://blueprint.bryanjohnson.com/blogs/news/bryan-johnsons-nutty-pudding-recipe",
+    "source_ref": 2,
+    "effort_min": 7,
+    "active_min": 6,
+    "dishes": 2,
+    "health_score": 0.78,
+    "taste_score": 0.9,
+    "comfort_score": 0.86,
+    "key_ingredients": [
+      "walnuts",
+      "macadamias",
+      "berries"
+    ],
+    "reason": "no stove; creamy nuts and tart berries",
+    "comfort_swap": "whole berries and nuts instead of a sweetened pudding mix",
+    "ingredients": [
+      "¾ cup unsweetened almond milk",
+      "¾ cup berries",
+      "¼ cup macadamias",
+      "¼ cup walnuts",
+      "1 tbsp ground flax",
+      "½ tsp cinnamon"
+    ],
+    "steps": [
+      "Blend the milk, nuts, flax, cinnamon and half the berries until spoonable. Add a splash of water if the blender sticks.",
+      "Spoon into bowls and scatter the rest of the berries on top."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "lemon-red-lentil-soup",
+    "name": "Lemony red lentil soup",
+    "region": "Blueprint",
+    "source": "https://blueprint.bryanjohnson.com/blogs/news/blueprint-recipes",
+    "source_ref": 3,
+    "effort_min": 37,
+    "active_min": 15,
+    "dishes": 2,
+    "health_score": 0.92,
+    "taste_score": 0.8,
+    "comfort_score": 0.84,
+    "key_ingredients": [
+      "lentils",
+      "carrots",
+      "celery"
+    ],
+    "reason": "red lentils cook into a velvety soup without cream",
+    "comfort_swap": "lentils thicken the soup instead of cream",
+    "ingredients": [
+      "¾ cup dry red lentils",
+      "1 carrot, 1 celery stalk and ½ onion, diced",
+      "2 garlic cloves",
+      "3½ cups oil-free vegetable broth",
+      "½ tsp cumin and ½ tsp turmeric",
+      "1 lemon",
+      "1 tbsp extra-virgin olive oil"
+    ],
+    "steps": [
+      "Soften the carrot, celery and onion in olive oil; stir in garlic and spices until fragrant.",
+      "Add rinsed lentils and broth and simmer until the lentils break down, about twenty minutes. Finish with lemon zest and juice."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "olive-lentil-carrot-salad",
+    "name": "Black lentil, olive and carrot salad",
+    "region": "Blueprint",
+    "source": "https://blueprint.bryanjohnson.com/blogs/news/blueprint-recipes",
+    "source_ref": 3,
+    "effort_min": 33,
+    "active_min": 13,
+    "dishes": 2,
+    "health_score": 0.96,
+    "taste_score": 0.76,
+    "comfort_score": 0.55,
+    "key_ingredients": [
+      "lentils",
+      "carrots",
+      "olives",
+      "chickpeas"
+    ],
+    "reason": "roast carrot and briny olives over a double-legume base",
+    "comfort_swap": null,
+    "ingredients": [
+      "1½ cups cooked black lentils",
+      "3 carrots in sticks",
+      "¼ cup olives",
+      "½ cup cooked chickpeas",
+      "4 oil-free sun-dried tomato halves",
+      "1 lemon",
+      "1 tbsp extra-virgin olive oil",
+      "½ tsp smoked paprika"
+    ],
+    "steps": [
+      "Coat carrots with olive oil and paprika and roast at 425°F until the edges brown, about twenty minutes.",
+      "Mash chickpeas with minced sun-dried tomatoes, lemon and water. Spread the mash on plates and top with lentils, sliced olives and carrots."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "purple-potato-mash",
+    "name": "Purple sweet potato and edamame mash bowl",
+    "region": "Okinawa",
+    "source": "https://www.bluezones.com/recipe/simple-steamed-purple-sweet-potatoes",
+    "source_ref": 4,
+    "effort_min": 22,
+    "active_min": 9,
+    "dishes": 2,
+    "health_score": 0.8,
+    "taste_score": 0.79,
+    "comfort_score": 0.83,
+    "key_ingredients": [
+      "sweet-potato",
+      "edamame"
+    ],
+    "reason": "silky purple potato with a bright edamame topping",
+    "comfort_swap": "purple sweet potato and edamame instead of butter-heavy mash",
+    "ingredients": [
+      "2 small purple sweet potatoes, cubed",
+      "1 cup shelled frozen edamame",
+      "¼ cup unsweetened soy milk",
+      "1 scallion",
+      "½ lime"
+    ],
+    "steps": [
+      "Steam the potato cubes until they crush easily. Cook the edamame as directed on its pack.",
+      "Crush the potato with warm soy milk, then add the edamame, sliced scallion and lime juice."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "tofu-champuru",
+    "name": "Ginger tofu champuru",
+    "region": "Okinawa",
+    "source": "https://www.bluezones.com/recipe/jordans-quick-and-spicy-tofu-champuru-stir-fry",
+    "source_ref": 5,
+    "effort_min": 24,
+    "active_min": 16,
+    "dishes": 2,
+    "health_score": 0.93,
+    "taste_score": 0.9,
+    "comfort_score": 0.73,
+    "key_ingredients": [
+      "tofu",
+      "cabbage",
+      "carrots"
+    ],
+    "reason": "browned tofu with crisp cabbage and ginger",
+    "comfort_swap": null,
+    "ingredients": [
+      "8 oz firm tofu",
+      "2 cups shredded cabbage",
+      "1 carrot in matchsticks",
+      "1 tsp grated ginger",
+      "1 grated garlic clove",
+      "1 tbsp extra-virgin olive oil",
+      "2 tsp tamari",
+      "1 cup warmed cooked brown rice"
+    ],
+    "steps": [
+      "Blot the tofu and brown bite-size pieces in a skillet with olive oil.",
+      "Push tofu aside and stir-fry cabbage and carrot until crisp-tender. Toss with ginger, garlic and tamari and spoon over rice."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "miso-tofu-cup",
+    "name": "Ginger miso tofu cup",
+    "region": "Okinawa",
+    "source": "https://www.bluezones.com/recipe/miso-soup-recipe-vegetables",
+    "source_ref": 6,
+    "effort_min": 8,
+    "active_min": 5,
+    "dishes": 2,
+    "health_score": 0.84,
+    "taste_score": 0.85,
+    "comfort_score": 0.7,
+    "key_ingredients": [
+      "tofu",
+      "mushrooms",
+      "spinach"
+    ],
+    "reason": "one quick simmer with pre-sliced mushrooms and tofu",
+    "comfort_swap": null,
+    "ingredients": [
+      "2½ cups water",
+      "1 cup pre-sliced shiitake",
+      "1 cup baby spinach",
+      "6 oz soft tofu",
+      "2 tsp plain miso",
+      "1 tsp grated ginger",
+      "2 scallions"
+    ],
+    "steps": [
+      "Heat the water in a wide pan and simmer the mushrooms and ginger until soft. Fold in tofu cubes and spinach to warm.",
+      "Take the pan off the heat. Loosen the miso with broth in a cup, then stir it back in and finish with scallions."
+    ],
+    "prep_note": "Use pre-sliced mushrooms and an electric kettle if available.",
+    "yield": "2 servings"
+  },
+  {
+    "id": "kabocha-soy-soup",
+    "name": "Silky kabocha and soy soup",
+    "region": "Okinawa",
+    "source": "https://www.bluezones.com/recipe/cream-of-pumpkin-soup",
+    "source_ref": 7,
+    "effort_min": 32,
+    "active_min": 11,
+    "dishes": 2,
+    "health_score": 0.81,
+    "taste_score": 0.78,
+    "comfort_score": 0.87,
+    "key_ingredients": [
+      "winter-squash",
+      "soy",
+      "leeks"
+    ],
+    "reason": "naturally thick squash soup with cumin",
+    "comfort_swap": "soy milk and squash for body instead of cream",
+    "ingredients": [
+      "2 cups cubed kabocha",
+      "½ sliced leek",
+      "1 tbsp extra-virgin olive oil",
+      "1 cup low-salt oil-free vegetable broth",
+      "¾ cup unsweetened soy milk",
+      "½ tsp cumin",
+      "¼ tsp turmeric"
+    ],
+    "steps": [
+      "Soften the leek with olive oil, cumin and turmeric. Add squash and broth and simmer until the squash yields to a fork.",
+      "Blend carefully with the soy milk using an immersion blender; return to gentle heat if needed."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "three-bean-minestrone",
+    "name": "Sardinian three-bean minestrone",
+    "region": "Sardinia",
+    "source": "https://www.bluezones.com/recipe/sardinia-minestrone",
+    "source_ref": 8,
+    "effort_min": 48,
+    "active_min": 20,
+    "dishes": 2,
+    "health_score": 0.98,
+    "taste_score": 0.81,
+    "comfort_score": 0.84,
+    "key_ingredients": [
+      "fava-beans",
+      "chickpeas",
+      "borlotti-beans",
+      "fennel",
+      "tomatoes"
+    ],
+    "reason": "three beans, fennel and leafy greens in one pot",
+    "comfort_swap": "vegetables and three beans do the work of a rich pasta stew",
+    "ingredients": [
+      "½ cup each cooked favas, chickpeas and borlotti beans",
+      "1 carrot, 1 celery stalk and ½ fennel bulb, chopped",
+      "1 small potato, diced",
+      "1 cup canned tomatoes",
+      "1 cup shredded cabbage",
+      "¼ cup fregula",
+      "1 tbsp extra-virgin olive oil",
+      "3 cups water, plus more as needed"
+    ],
+    "steps": [
+      "Cook the carrot, celery and fennel in olive oil until fragrant. Add water, tomato, potato and beans and simmer until the potato is just tender.",
+      "Stir in the fregula and cabbage, adding water if the pot thickens. Simmer until the pasta is tender."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "spinach-white-bean-skillet",
+    "name": "Basil spinach and white bean skillet",
+    "region": "Sardinia",
+    "source": "https://www.bluezones.com/recipe/blue-zones-sardinian-spinach-with-pecorino-cheese",
+    "source_ref": 9,
+    "effort_min": 13,
+    "active_min": 9,
+    "dishes": 2,
+    "health_score": 0.91,
+    "taste_score": 0.84,
+    "comfort_score": 0.62,
+    "key_ingredients": [
+      "spinach",
+      "white-beans",
+      "walnuts"
+    ],
+    "reason": "garlicky greens with beans and toasted walnut crunch",
+    "comfort_swap": null,
+    "ingredients": [
+      "5 oz baby spinach",
+      "1½ cups canned white beans, drained",
+      "2 garlic cloves",
+      "1 tbsp extra-virgin olive oil",
+      "¼ cup basil",
+      "2 tbsp chopped walnuts",
+      "½ lemon"
+    ],
+    "steps": [
+      "Toast the walnuts in a dry skillet and set aside. Soften thin garlic slices in olive oil, then heat the beans with a splash of water.",
+      "Fold in the spinach until wilted. Finish with torn basil, lemon and the walnuts; no cheese needed."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "white-bean-cashew-pasta",
+    "name": "Creamy white bean and cashew pasta",
+    "region": "Sardinia",
+    "source": "https://www.bluezones.com/recipe/spinach-cavatappi-salad",
+    "source_ref": 10,
+    "effort_min": 27,
+    "active_min": 14,
+    "dishes": 3,
+    "health_score": 0.79,
+    "taste_score": 0.92,
+    "comfort_score": 0.99,
+    "key_ingredients": [
+      "white-beans",
+      "cashews",
+      "spinach",
+      "whole-wheat-pasta"
+    ],
+    "reason": "creamy pasta with spinach and a bean-based sauce",
+    "comfort_swap": "white beans and cashews instead of a cheese sauce",
+    "ingredients": [
+      "5 oz whole-wheat spiral pasta",
+      "1 cup cooked white beans",
+      "¼ cup unsalted cashew butter without added oil",
+      "2 cups spinach",
+      "1 lemon",
+      "1 garlic clove",
+      "Black pepper"
+    ],
+    "steps": [
+      "Boil the pasta and save a mug of cooking water. Mash or blend the beans with cashew butter, grated garlic, lemon and enough hot pasta water to make a loose sauce.",
+      "Toss the sauce, pasta and spinach in the warm pot until the leaves soften; finish with pepper."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "lemon-chickpea-spinach-bowl",
+    "name": "Lemon chickpea, spinach and pecan bowl",
+    "region": "Sardinia",
+    "source": "https://www.bluezones.com/recipe/spinach-cavatappi-salad",
+    "source_ref": 10,
+    "effort_min": 7,
+    "active_min": 6,
+    "dishes": 1,
+    "health_score": 0.88,
+    "taste_score": 0.81,
+    "comfort_score": 0.45,
+    "key_ingredients": [
+      "chickpeas",
+      "spinach",
+      "pecans"
+    ],
+    "reason": "open a can, toss with lemon, and eat from the mixing bowl",
+    "comfort_swap": null,
+    "ingredients": [
+      "1½ cups canned chickpeas, drained",
+      "2 cups baby spinach",
+      "¼ cup pecans",
+      "1 cup ready-to-eat cooked whole-wheat pasta or farro",
+      "1 lemon",
+      "1 tbsp extra-virgin olive oil",
+      "1 small garlic clove"
+    ],
+    "steps": [
+      "Stir lemon juice, olive oil and finely grated garlic directly in a large bowl.",
+      "Fold in chickpeas, spinach, the ready-to-eat grain and broken pecans. Toss again just before eating."
+    ],
+    "prep_note": "Uses ready-to-eat grain; this is an Italian-style adaptation, not a documented traditional Sardinian recipe.",
+    "yield": "2 servings"
+  },
+  {
+    "id": "nicoya-squash-bowl",
+    "name": "Shortcut Nicoyan squash and black bean bowl",
+    "region": "Nicoya",
+    "source": "https://www.bluezones.com/recipe/5minute-tasty-squash-beans",
+    "source_ref": 11,
+    "effort_min": 8,
+    "active_min": 5,
+    "dishes": 1,
+    "health_score": 0.91,
+    "taste_score": 0.86,
+    "comfort_score": 0.72,
+    "key_ingredients": [
+      "winter-squash",
+      "black-beans",
+      "brown-rice",
+      "avocado"
+    ],
+    "reason": "microwave-ready grains and vegetables; creamy avocado finish",
+    "comfort_swap": null,
+    "ingredients": [
+      "1 cup fully cooked winter squash cubes",
+      "1 cup plain ready-to-heat brown rice",
+      "1 cup canned black beans, drained",
+      "1 avocado",
+      "1 lime",
+      "1 tbsp extra-virgin olive oil",
+      "Oil-free hot sauce to taste"
+    ],
+    "steps": [
+      "Warm the squash, rice and beans together in a covered microwave-safe bowl; stir halfway through.",
+      "Fold through lime and olive oil, then add avocado and hot sauce."
+    ],
+    "prep_note": "Uses cooked squash; use plain pouches with no added oil.",
+    "yield": "2 servings"
+  },
+  {
+    "id": "black-bean-tacos",
+    "name": "Black bean tacos with lime cashew crema",
+    "region": "Nicoya",
+    "source": "https://www.bluezones.com/recipe/black-bean-tacos-with-cashew-sour-cream",
+    "source_ref": 12,
+    "effort_min": 12,
+    "active_min": 10,
+    "dishes": 2,
+    "health_score": 0.84,
+    "taste_score": 0.93,
+    "comfort_score": 0.97,
+    "key_ingredients": [
+      "black-beans",
+      "cashews",
+      "corn-tortillas",
+      "cabbage"
+    ],
+    "reason": "warm tortillas, crisp slaw and tangy cashew crema",
+    "comfort_swap": "beans, cabbage and cashew crema in place of meat and sour cream",
+    "ingredients": [
+      "4 oil-free corn tortillas",
+      "1 cup cooked black beans",
+      "1 cup shredded cabbage",
+      "2 tbsp unsalted cashew butter without added oil",
+      "1 lime",
+      "¼ cup oil-free salsa",
+      "2 tbsp water"
+    ],
+    "steps": [
+      "Warm the beans and crush some with a fork to make a chunky filling. Warm the tortillas.",
+      "Thin cashew butter with lime juice and water. Fill tortillas with beans and cabbage; finish with salsa and crema."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "nicoya-squash-bean-soup",
+    "name": "Nicoyan-style squash and navy bean soup",
+    "region": "Nicoya",
+    "source": "https://www.bluezones.com/recipe/creamy-squash-and-bean-soup",
+    "source_ref": 13,
+    "effort_min": 30,
+    "active_min": 12,
+    "dishes": 2,
+    "health_score": 0.86,
+    "taste_score": 0.79,
+    "comfort_score": 0.89,
+    "key_ingredients": [
+      "winter-squash",
+      "white-beans",
+      "corn"
+    ],
+    "reason": "squash and navy beans blend into a thick soup",
+    "comfort_swap": "puréed beans instead of dairy cream",
+    "ingredients": [
+      "2 cups small butternut cubes",
+      "1½ cups cooked navy beans",
+      "½ cup frozen corn",
+      "2 cups oil-free vegetable broth",
+      "1 tbsp extra-virgin olive oil",
+      "1 lime",
+      "½ tsp ground cumin"
+    ],
+    "steps": [
+      "Stir squash and cumin in a little olive oil. Pour in broth and simmer until the squash softens.",
+      "Blend half the navy beans with the squash in the pot. Add remaining beans and corn, heat through, and squeeze lime over the bowls."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "black-bean-sweet-potato-burgers",
+    "name": "Sweet potato and black bean burgers",
+    "region": "Nicoya",
+    "source": "https://www.bluezones.com/recipe/sweet-potato-black-bean-burger",
+    "source_ref": 22,
+    "effort_min": 33,
+    "active_min": 20,
+    "dishes": 3,
+    "health_score": 0.8,
+    "taste_score": 0.94,
+    "comfort_score": 1.0,
+    "key_ingredients": [
+      "sweet-potato",
+      "black-beans",
+      "oats",
+      "kale"
+    ],
+    "reason": "crisp oat-and-bean patty with tangy kale",
+    "comfort_swap": "oats and beans replace a meat patty; olive oil instead of deep frying",
+    "ingredients": [
+      "1 cup mashed cooked sweet potato",
+      "1 cup black beans, drained well",
+      "½ cup rolled oats",
+      "1 tsp smoked paprika",
+      "1 tbsp extra-virgin olive oil",
+      "1 cup shredded kale",
+      "1 lime",
+      "2 whole-grain buns without added oil",
+      "2 tbsp oil-free salsa"
+    ],
+    "steps": [
+      "Mash beans with sweet potato, oats and paprika. Wait five minutes, then shape two compact patties and brush with olive oil.",
+      "Bake on parchment at 425°F, turning once, until firm and browned, about twenty minutes. Massage kale with lime and serve on buns with salsa."
+    ],
+    "prep_note": "A Nicoya-inspired black bean adaptation of a general Blue Zones recipe; uses already-cooked sweet potato.",
+    "yield": "2 servings"
+  },
+  {
+    "id": "ikarian-pea-stew",
+    "name": "Ikarian fennel and black-eyed pea stew",
+    "region": "Ikaria",
+    "source": "https://www.bluezones.com/recipe/ikarian-longevity-stew-with-black-eyed-peas-recipe",
+    "source_ref": 14,
+    "effort_min": 42,
+    "active_min": 15,
+    "dishes": 2,
+    "health_score": 0.95,
+    "taste_score": 0.89,
+    "comfort_score": 0.9,
+    "key_ingredients": [
+      "black-eyed-peas",
+      "fennel",
+      "tomatoes"
+    ],
+    "reason": "dill and softened fennel make canned peas taste slow-cooked",
+    "comfort_swap": "black-eyed peas and vegetables make a hearty stew without meat",
+    "ingredients": [
+      "2 cups cooked black-eyed peas",
+      "½ fennel bulb and ½ onion, diced",
+      "2 garlic cloves",
+      "1½ cups crushed tomatoes",
+      "1 cup water",
+      "1 bay leaf",
+      "1 tbsp extra-virgin olive oil",
+      "¼ cup chopped dill"
+    ],
+    "steps": [
+      "Soften fennel and onion in olive oil, then add garlic. Add peas, tomatoes, water and bay leaf.",
+      "Simmer until thick and mellow. Remove the bay leaf and stir in dill just before serving."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "ikarian-greens-bowl",
+    "name": "Ikarian lentil, barley and greens bowl",
+    "region": "Ikaria",
+    "source": "https://www.bluezones.com/recipe/ikarian-longevity-bowl-with-lentils-greens-grains",
+    "source_ref": 15,
+    "effort_min": 25,
+    "active_min": 11,
+    "dishes": 2,
+    "health_score": 0.97,
+    "taste_score": 0.8,
+    "comfort_score": 0.61,
+    "key_ingredients": [
+      "lentils",
+      "barley",
+      "chickpeas",
+      "spinach",
+      "walnuts"
+    ],
+    "reason": "lentils, barley and garlicky greens with toasted walnuts",
+    "comfort_swap": null,
+    "ingredients": [
+      "1 cup cooked lentils",
+      "1 cup cooked barley",
+      "½ cup cooked chickpeas",
+      "3 cups spinach",
+      "¼ cup walnuts",
+      "1 garlic clove",
+      "1 lemon",
+      "1 tbsp extra-virgin olive oil"
+    ],
+    "steps": [
+      "Toast the walnuts in a dry skillet, then set them aside. Warm lentils, barley and chickpeas.",
+      "Wilt spinach with garlic and olive oil. Spoon over the grains, crumble the walnuts on top and squeeze over lemon."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "lemon-potatoes-chickpeas",
+    "name": "Crispy lemon potatoes and chickpeas",
+    "region": "Ikaria",
+    "source": "https://www.bluezones.com/recipe/lemon-and-herb-roasted-potatoes",
+    "source_ref": 16,
+    "effort_min": 42,
+    "active_min": 12,
+    "dishes": 2,
+    "health_score": 0.78,
+    "taste_score": 0.91,
+    "comfort_score": 0.96,
+    "key_ingredients": [
+      "potato",
+      "chickpeas",
+      "green-beans"
+    ],
+    "reason": "crisp edges, oregano and a sharp lemon finish",
+    "comfort_swap": "roasted potato wedges and chickpeas instead of deep-fried fries",
+    "ingredients": [
+      "2 medium waxy potatoes, cut into wedges",
+      "1 cup cooked chickpeas, patted dry",
+      "1½ cups green beans",
+      "1 tbsp extra-virgin olive oil",
+      "1 lemon",
+      "1 tsp dried oregano",
+      "2 garlic cloves"
+    ],
+    "steps": [
+      "Roast wedges with olive oil, smashed garlic and oregano at 425°F until starting to brown. Add chickpeas and green beans for the final dozen minutes.",
+      "Toss the hot tray with lemon zest and juice before serving."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "parsley-bulgur-chickpeas",
+    "name": "Parsley tabouli with chickpeas",
+    "region": "Ikaria",
+    "source": "https://www.bluezones.com/recipe/ikarian-tabouli-salad",
+    "source_ref": 17,
+    "effort_min": 19,
+    "active_min": 13,
+    "dishes": 2,
+    "health_score": 0.9,
+    "taste_score": 0.82,
+    "comfort_score": 0.43,
+    "key_ingredients": [
+      "bulgur",
+      "parsley",
+      "tomatoes",
+      "chickpeas"
+    ],
+    "reason": "parsley-heavy salad with chickpeas and lemon",
+    "comfort_swap": null,
+    "ingredients": [
+      "½ cup fine bulgur",
+      "1 cup chickpeas",
+      "2 cups chopped parsley",
+      "1 cup diced tomatoes",
+      "¼ cup mint",
+      "2 scallions",
+      "1 lemon",
+      "1 tbsp extra-virgin olive oil"
+    ],
+    "steps": [
+      "Soak the bulgur in boiling water until tender according to the packet, then drain and squeeze dry.",
+      "Mix the bulgur and chickpeas with chopped parsley, mint, tomatoes and scallions; dress with lemon and olive oil."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "carrot-cake-oats",
+    "name": "Carrot cake overnight oats",
+    "region": "Loma Linda",
+    "source": "https://www.bluezones.com/recipe/carrot-cake-overnight-oats",
+    "source_ref": 18,
+    "effort_min": 8,
+    "active_min": 6,
+    "dishes": 2,
+    "health_score": 0.82,
+    "taste_score": 0.83,
+    "comfort_score": 0.93,
+    "key_ingredients": [
+      "oats",
+      "carrots",
+      "walnuts"
+    ],
+    "reason": "jar prep with grated carrot, raisins and warm spice",
+    "comfort_swap": "oats, carrot and walnuts instead of a frosted slice",
+    "ingredients": [
+      "1 cup rolled oats",
+      "½ cup grated carrot",
+      "¼ cup chopped walnuts",
+      "2 tbsp raisins",
+      "1½ cups unsweetened soy milk",
+      "1 tsp cinnamon",
+      "A pinch of allspice"
+    ],
+    "steps": [
+      "Divide everything except half the walnuts between two lidded jars. Stir, cover and refrigerate overnight.",
+      "In the morning stir again and top with the reserved nuts."
+    ],
+    "make_ahead": true,
+    "prep_note": "Make ahead: the effort estimate excludes the overnight chill; not ready to eat immediately.",
+    "yield": "2 servings"
+  },
+  {
+    "id": "savory-oats",
+    "name": "Savory carrot and kale oats",
+    "region": "Loma Linda",
+    "source": "https://www.bluezones.com/recipe/savory-oatmeal",
+    "source_ref": 19,
+    "effort_min": 14,
+    "active_min": 9,
+    "dishes": 2,
+    "health_score": 0.87,
+    "taste_score": 0.74,
+    "comfort_score": 0.74,
+    "key_ingredients": [
+      "oats",
+      "carrots",
+      "kale",
+      "avocado"
+    ],
+    "reason": "creamy oats with savory vegetables and avocado",
+    "comfort_swap": null,
+    "ingredients": [
+      "1 cup rolled oats",
+      "1 grated carrot",
+      "1½–2 cups water",
+      "1 cup finely chopped kale",
+      "½ avocado",
+      "¼ cup oil-free salsa",
+      "2 tbsp toasted pumpkin seeds"
+    ],
+    "steps": [
+      "Cook the oats and carrot together, stirring, until thick and tender. Stir in kale to wilt and loosen with more water if needed.",
+      "Divide between bowls and add salsa, diced avocado and pumpkin seeds."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "adventist-gumbo",
+    "name": "Adventist okra and pea gumbo",
+    "region": "Loma Linda",
+    "source": "https://www.bluezones.com/recipe/adventist-gumbo",
+    "source_ref": 20,
+    "effort_min": 44,
+    "active_min": 19,
+    "dishes": 2,
+    "health_score": 0.94,
+    "taste_score": 0.91,
+    "comfort_score": 0.91,
+    "key_ingredients": [
+      "okra",
+      "black-eyed-peas",
+      "spinach",
+      "brown-rice"
+    ],
+    "reason": "okra, peppers and thyme give the stew a deep savory base",
+    "comfort_swap": "okra and mashed beans thicken the gumbo without sausage or a heavy roux",
+    "ingredients": [
+      "1½ cups cooked black-eyed peas",
+      "1 cup frozen sliced okra",
+      "1 bell pepper, ½ onion and 1 celery stalk, diced",
+      "2 cups spinach",
+      "1 cup warmed cooked brown rice",
+      "3 cups oil-free vegetable broth",
+      "1 tbsp extra-virgin olive oil",
+      "½ tsp thyme and cayenne to taste"
+    ],
+    "steps": [
+      "Soften pepper, onion and celery in olive oil. Add okra, stock, peas and thyme and simmer until the okra is soft.",
+      "Mash a spoonful of beans against the pot and stir to thicken. Wilt spinach into the gumbo and serve over brown rice."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  },
+  {
+    "id": "adventist-rice-salad",
+    "name": "Adventist brown rice and cucumber salad",
+    "region": "Loma Linda",
+    "source": "https://www.bluezones.com/recipe/adventist-brown-rice-salad",
+    "source_ref": 21,
+    "effort_min": 9,
+    "active_min": 7,
+    "dishes": 1,
+    "health_score": 0.86,
+    "taste_score": 0.78,
+    "comfort_score": 0.47,
+    "key_ingredients": [
+      "brown-rice",
+      "cucumber",
+      "olives",
+      "chickpeas"
+    ],
+    "reason": "use leftover rice; lemon and cucumber keep it bright",
+    "comfort_swap": null,
+    "ingredients": [
+      "1 cup cooked chilled brown rice",
+      "¾ cup drained canned chickpeas",
+      "1 small cucumber",
+      "½ bell pepper",
+      "¼ cup olives",
+      "2 tbsp chopped walnuts",
+      "1 lemon",
+      "1 tbsp extra-virgin olive oil",
+      "¼ tsp turmeric"
+    ],
+    "steps": [
+      "Cut cucumber and pepper into small pieces. Stir the olive oil, turmeric and lemon juice in a bowl.",
+      "Add rice, chickpeas, vegetables and chopped olives. Mix well and finish with walnuts."
+    ],
+    "prep_note": "Use previously chilled rice or a plain ready-to-eat pouch.",
+    "yield": "2 servings"
+  },
+  {
+    "id": "potato-leek-bean-soup",
+    "name": "Potato leek and white bean soup",
+    "region": "Loma Linda",
+    "source": "https://www.bluezones.com/recipe/potato-leek-soup",
+    "source_ref": 23,
+    "effort_min": 31,
+    "active_min": 12,
+    "dishes": 2,
+    "health_score": 0.85,
+    "taste_score": 0.89,
+    "comfort_score": 0.95,
+    "key_ingredients": [
+      "potato",
+      "leeks",
+      "white-beans"
+    ],
+    "reason": "leeks and potatoes make a silky spoonful without dairy",
+    "comfort_swap": "white beans instead of cream in potato leek soup",
+    "ingredients": [
+      "2 leeks",
+      "2 small potatoes",
+      "1 cup cooked white beans",
+      "3 cups oil-free vegetable broth",
+      "1 tbsp extra-virgin olive oil",
+      "Black pepper",
+      "1 tbsp chopped chives"
+    ],
+    "steps": [
+      "Rinse sliced leeks well and soften in olive oil. Add diced potato, beans and broth; simmer until the potato breaks easily.",
+      "Blend most of the soup with an immersion blender. Season with pepper and scatter chives over the bowls."
+    ],
+    "prep_note": "",
+    "yield": "2 servings"
+  }
+]
