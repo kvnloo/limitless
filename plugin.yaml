@@ -29,6 +29,7 @@ provides_tools:
   - limitless_quiet
   - limitless_autonomy
   - limitless_night_queue
+  - limitless_meal
   - limitless_blocks
   - limitless_flow_metrics
   - limitless_flow_ledger

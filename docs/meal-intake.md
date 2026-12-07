@@ -89,7 +89,7 @@ Only the first four rows are wired. The rest are notes for later; nothing else w
 | --- | --- | --- |
 | ONT meal app | owns the diary and the confirm tap; writes confirmed meals (sync to OW pending) | wired (inbox, recipe library) |
 | `limitless_meal_draft` (plugin tool) | write drafts | wired |
-| `limitless_meal` (PR #193) and the meal picker (PR #195) | read the recipe corpus; the app's recipe library is where shared recipes land | existing, unchanged |
+| `limitless_meal` and `bin/meal-pick` | read the single canonical 25-recipe corpus (`limitless/meal_recipes.json`); the app's recipe library is where shared recipes land | wired |
 | `open_wearables_meals` | read confirmed meals' energy per day | wired, off by default |
 | `limitless_sleep`, `limitless_sleep_debt`, `limitless-sleep-ingest`, `limitless-ow-export` | sleep from OW today; energy-in would sit beside it in the same export | not wired |
 | `limitless_state`, `limitless_phase`, `limitless_window`, brief, `limitless_catchup` | could add one plain line ("meals logged: unknown") from the daily summary | not wired |

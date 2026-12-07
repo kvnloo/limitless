@@ -1,0 +1,27 @@
+lazy=0.90 health=0.80 effort budget<=0.15
+  0.956  Nutty Pudding (Blueprint)  [blueprint, 5 min, H=0.92 T=0.6 C=0.45 E=0.08]
+  0.942  Loma Linda overnight oats with walnuts  [loma-linda, 5 min, H=0.88 T=0.6 C=0.55 E=0.07]
+  0.935  Peanut butter banana sourdough toast  [bluezones-guide, 4 min, H=0.72 T=0.8 C=0.8 E=0.05]
+lazy=0.90 health=0.10 effort budget<=0.15
+  0.992  Peanut butter banana sourdough toast  [bluezones-guide, 4 min, H=0.72 T=0.8 C=0.8 E=0.05]
+  0.818  Sourdough + white beans + olive oil + tomato  [sardinia, 5 min, H=0.8 T=0.7 C=0.6 E=0.07]
+  0.729  Loma Linda overnight oats with walnuts  [loma-linda, 5 min, H=0.88 T=0.6 C=0.55 E=0.07]
+lazy=0.20 health=0.90 effort budget<=0.85
+  1.046  Nutty Pudding (Blueprint)  [blueprint, 5 min, H=0.92 T=0.6 C=0.45 E=0.08]
+  1.026  Black-bean sweet potato chili (comfort swap)  [comfort-swap, 40 min, H=0.85 T=0.85 C=0.9 E=0.45]
+  1.017  Loma Linda overnight oats with walnuts  [loma-linda, 5 min, H=0.88 T=0.6 C=0.55 E=0.07]
+lazy=0.20 health=0.10 effort budget<=0.85
+  1.061  White-bean cashew mac (comfort swap)  [comfort-swap, 25 min, H=0.68 T=0.85 C=0.95 E=0.4]
+  1.060  Gaz-style creamy mushroom stroganoff (cashew)  [plant-chef, 35 min, H=0.7 T=0.9 C=0.92 E=0.55]
+  1.046  Black-bean sweet potato chili (comfort swap)  [comfort-swap, 40 min, H=0.85 T=0.85 C=0.9 E=0.45]
+lazy=1.00 health=0.00 effort budget<=0.05
+  0.995  Peanut butter banana sourdough toast  [bluezones-guide, 4 min, H=0.72 T=0.8 C=0.8 E=0.05]
+  0.465  Black lentil + broccoli batch reheat  [blueprint, 4 min, H=0.9 T=0.45 C=0.3 E=0.05]
+day 1 lazy=0.90 health=0.70 -> Peanut butter banana sourdough toast (H=0.72)
+day 2 lazy=0.30 health=0.80 -> Nutty Pudding (Blueprint) (H=0.92)
+day 3 lazy=0.60 health=0.50 -> Gaz-style chickpea 'tuna' sourdough sandwich (H=0.78)
+day 4 lazy=0.95 health=0.20 -> Sourdough + white beans + olive oil + tomato (H=0.8)
+day 5 lazy=0.20 health=0.90 -> Black-bean sweet potato chili (comfort swap) (H=0.85)
+day 6 lazy=0.50 health=0.10 -> White-bean cashew mac (comfort swap) (H=0.68)
+day 7 lazy=0.80 health=0.60 -> Loma Linda overnight oats with walnuts (H=0.88)
+week mean H=0.80 -> OK
