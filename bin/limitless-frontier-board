@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""limitless-frontier-board: validate, gate, render, and dismiss Frontier Provocation Briefs.
+
+    limitless-frontier-board --check-window [--state-file PATH] [--peak-brief-spent] [--pull] [--json]
+    limitless-frontier-board --validate CARDS.json [--ledger PATH] [--json]
+    limitless-frontier-board --render CARDS.json [--state-file PATH] [--out PATH --write] [--json]
+    limitless-frontier-board --dismiss TOPIC_KEY [--reason TEXT] [--ttl-days DAYS] [--write] [--json]
+
+Read-only safe by default: nothing is written to disk unless ``--write`` is explicitly passed.
+Nothing here sends pushes, schedules jobs, or touches external services.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from datetime import date
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from limitless import frontier_provocation as fp  # noqa: E402
+from limitless import out_of_scope, tools  # noqa: E402
+from limitless.state_reader import StateReader, state_dir as default_state_dir  # noqa: E402
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="limitless-frontier-board",
+        description="Frontier Provocation Brief validator, flow gate, HTML renderer, and taste ledger CLI.",
+    )
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--check-window",
+        action="store_true",
+        help="Check whether the Sacred Flow Gate allows surfacing a brief now (read-only; default action).",
+    )
+    mode.add_argument(
+        "--validate",
+        metavar="PATH",
+        help="Validate a JSON file (or '-' for stdin) of provocation card(s) against proof, canon, and out-of-scope rules.",
+    )
+    mode.add_argument(
+        "--render",
+        metavar="PATH",
+        help="Render a self-contained pull-only HTML brief from a JSON file (or '-' for stdin).",
+    )
+    mode.add_argument(
+        "--dismiss",
+        metavar="TOPIC_KEY",
+        help="Record a dismissed topic in out-of-scope.jsonl (dry run unless --write).",
+    )
+
+    ap.add_argument("--state-dir", help="Override LIMITLESS_STATE directory.")
+    ap.add_argument("--ledger", help="Override path to out-of-scope.jsonl.")
+    ap.add_argument("--state-file", help="Optional JSON file providing synthetic propose_state labels.")
+    ap.add_argument("--peak-brief-spent", action="store_true", help="Mark this peak window's brief budget as spent.")
+    ap.add_argument("--pull", action="store_true", help="Treat check as an explicit user pull request.")
+    ap.add_argument("--reason", default=None, help="Reason for --dismiss (default: dismissed by person).")
+    ap.add_argument("--ttl-days", type=float, default=None, help="Optional TTL in days for --dismiss.")
+    ap.add_argument("--out", help="Output path for --render (written atomically 0600 only with --write).")
+    ap.add_argument("--write", action="store_true", help="Allow writing to disk (required for --dismiss or --out).")
+    ap.add_argument("--json", action="store_true", dest="as_json", help="Emit machine-readable JSON output.")
+    return ap
+
+
+def _resolve_state_dir(args: argparse.Namespace) -> Path:
+    if args.state_dir:
+        return Path(args.state_dir).expanduser()
+    return default_state_dir()
+
+
+def _resolve_ledger_path(args: argparse.Namespace, st_dir: Path) -> Path:
+    if args.ledger:
+        return Path(args.ledger).expanduser()
+    return out_of_scope.ledger_path(st_dir)
+
+
+def _read_json_input(path_arg: str) -> Any:
+    if path_arg == "-":
+        raw = sys.stdin.read()
+    else:
+        with open(Path(path_arg), "r", encoding="utf-8") as fh:
+            raw = fh.read()
+    return json.loads(raw)
+
+
+def _extract_cards(payload: Any) -> List[Any]:
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict):
+        if isinstance(payload.get("cards"), list):
+            return payload["cards"]
+        return [payload]
+    raise ValueError("input JSON must be a card object, a list of cards, or {'cards': [...]}")
+
+
+def _load_flow_state(args: argparse.Namespace, st_dir: Path) -> Dict[str, Any]:
+    if args.state_file:
+        data = _read_json_input(args.state_file)
+        if not isinstance(data, dict):
+            raise ValueError("state file must contain a JSON object")
+        return data
+    reader = StateReader(st_dir)
+    now = time.time()
+    state, _tiers = tools.propose_state(reader, now, date.fromtimestamp(now))
+    return state
+
+
+def _cmd_check_window(args: argparse.Namespace, st_dir: Path) -> int:
+    try:
+        state = _load_flow_state(args, st_dir)
+    except (OSError, ValueError) as exc:
+        print(f"limitless-frontier-board: error reading state: {exc}", file=sys.stderr)
+        return 2
+    decision = fp.can_surface_provocation(
+        state,
+        peak_brief_spent=bool(args.peak_brief_spent),
+        pull_request=bool(args.pull),
+    )
+    payload = {
+        "action": decision.action,
+        "allowed": decision.action == fp.DELIVER,
+        "reason": decision.reason,
+        "peak_brief_spent": bool(args.peak_brief_spent),
+        "pull_request": bool(args.pull),
+        "state": state,
+    }
+    if args.as_json:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        print(f"{decision.action}: {decision.reason}")
+    return 0
+
+
+def _cmd_validate(args: argparse.Namespace, ledger_file: Path) -> int:
+    try:
+        cards = _extract_cards(_read_json_input(args.validate))
+    except (OSError, ValueError) as exc:
+        print(f"limitless-frontier-board: error reading cards: {exc}", file=sys.stderr)
+        return 2
+    ledger = out_of_scope.load_ledger(ledger_file)
+    now = time.time()
+    results = [fp.validate_provocation(card, ledger, now=now) for card in cards]
+    all_ok = bool(results) and all(r["ok"] for r in results)
+    payload = {
+        "ok": all_ok,
+        "total": len(results),
+        "accepted": sum(1 for r in results if r["ok"]),
+        "rejected": sum(1 for r in results if not r["ok"]),
+        "results": results,
+    }
+    if args.as_json:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        if not results:
+            print("rejected: no cards provided")
+        for idx, res in enumerate(results):
+            topic = res["topic_key"] or f"card[{idx}]"
+            if res["ok"]:
+                print(f"ok: {topic} ({res['kind']}, {res['evidence_count']} independent sources)")
+            else:
+                print(f"rejected: {topic}: {'; '.join(res['errors'])}")
+    return 0 if all_ok else 1
+
+
+def _cmd_render(args: argparse.Namespace, st_dir: Path, ledger_file: Path) -> int:
+    try:
+        cards = _extract_cards(_read_json_input(args.render))
+        state = _load_flow_state(args, st_dir)
+    except (OSError, ValueError) as exc:
+        print(f"limitless-frontier-board: error reading input: {exc}", file=sys.stderr)
+        return 2
+    ledger = out_of_scope.load_ledger(ledger_file)
+    now = time.time()
+    filtered = fp.filter_provocations(cards, ledger, now=now)
+    gate = fp.can_surface_provocation(state, peak_brief_spent=bool(args.peak_brief_spent))
+    html_doc = fp.render_frontier_brief_html(
+        cards,
+        state,
+        out_of_scope_ledger=ledger,
+        peak_brief_spent=bool(args.peak_brief_spent),
+        now=now,
+    )
+    written_path: Optional[str] = None
+    if args.out and args.write:
+        written_path = fp.write_brief_html(args.out, html_doc)
+
+    if args.as_json:
+        payload = {
+            "gate": {"action": gate.action, "reason": gate.reason},
+            "accepted": len(filtered["accepted"]),
+            "rejected": len(filtered["rejected"]),
+            "written_path": written_path,
+            "dry_run": bool(args.out and not args.write),
+            "html": html_doc,
+        }
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        if written_path:
+            print(f"wrote: {written_path}")
+        else:
+            if args.out and not args.write:
+                print(
+                    "dry run: --out was given without --write; printing HTML to stdout and writing nothing",
+                    file=sys.stderr,
+                )
+            sys.stdout.write(html_doc)
+    return 0
+
+
+def _cmd_dismiss(args: argparse.Namespace, ledger_file: Path) -> int:
+    try:
+        result = out_of_scope.record_dismissal(
+            ledger_file,
+            args.dismiss,
+            args.reason,
+            ttl_days=args.ttl_days,
+            write=bool(args.write),
+        )
+    except ValueError as exc:
+        print(f"limitless-frontier-board: refused: {exc}", file=sys.stderr)
+        return 2
+
+    if args.as_json:
+        print(json.dumps(result, indent=2, sort_keys=True))
+    else:
+        action = result["action"]
+        entry = result["entry"]
+        print(f"{action}: {entry['topic_key']} ({entry['concept_hash']})")
+        if not args.write and action == "would_write":
+            print("dry run: nothing written (pass --write to persist to out-of-scope.jsonl)")
+    return 0
+
+
+def main(argv: List[str]) -> int:
+    ap = _build_parser()
+    args = ap.parse_args(argv[1:])
+    st_dir = _resolve_state_dir(args)
+    ledger_file = _resolve_ledger_path(args, st_dir)
+
+    if args.validate is not None:
+        return _cmd_validate(args, ledger_file)
+    if args.render is not None:
+        return _cmd_render(args, st_dir, ledger_file)
+    if args.dismiss is not None:
+        return _cmd_dismiss(args, ledger_file)
+    return _cmd_check_window(args, st_dir)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
