@@ -35,6 +35,10 @@ else ~/.local/state/limitless. Shapes read (see tests/fixtures/state for synthet
   body file            optional JSONL from a body-composition app, config "body_file" (relative to the state
                        dir; none by default), one row per measurement visit: {"day", "bf_pct", "method",
                        "calibrated": bool}; read only through body_rows (tier T0: raw numbers stay in code)
+  nutrition file       optional JSONL of the Health Connect `nutrition` category (NutriTrace -> Health Connect ->
+                       Open Wearables), config "nutrition_file" (relative to the state dir; none by default),
+                       one row per day: {"day", "produce_g", "source"}; read only through nutrition_rows (tier
+                       T0: grams and food names stay in code, a row without produce_g is unknown, never 0)
   work queue dir       optional overnight lane queue, config "work_queue_dir" (relative to the state dir; none
                        by default): subdirs queue/, running/, done/, failed/ with one <name>.md per item; read
                        only through work_items, which reads file names and mtimes, never the content
@@ -75,6 +79,7 @@ OWNER_BEACONS_ENV = "LIMITLESS_OWNER_BEACONS"
 OWNER_BEACONS_CONFIG = "owner_beacons"
 PASSIVE_HABIT_CONFIG = "passive_habit_file"
 BODY_CONFIG = "body_file"
+NUTRITION_CONFIG = "nutrition_file"
 WORK_QUEUE_CONFIG = "work_queue_dir"
 WORK_STATUS = {"queue": "queued", "running": "running", "done": "done", "failed": "failed"}  # subdir -> status
 _ID_NAME = re.compile(r"t_[0-9a-f]+")   # a card id as a file name means nothing to the person: skipped
@@ -375,6 +380,41 @@ class StateReader:
                 continue
             out.append({"day": day, "bf_pct": float(bf), "method": method, "calibrated": cal})
         return sorted(out, key=lambda r: r["day"])
+
+    def nutrition_file(self, env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None) -> Optional[Path]:
+        """The imported ``nutrition`` category file: config ``nutrition_file``; a relative path is in the state
+        dir. None when it is not set (there is no default file name)."""
+        v = config(env, home).get(NUTRITION_CONFIG)
+        if not isinstance(v, str) or not v.strip():
+            return None
+        p = Path(v).expanduser()
+        return p if p.is_absolute() else self.path / p
+
+    def nutrition_rows(self, env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None,
+                       today: Optional[date] = None) -> list:
+        """The nutrition file's valid rows ``{"day", "produce_g": float, "source": str}``, oldest first, one per
+        day (the last row of a day wins). A row without a real day, a finite ``produce_g`` >= 0 below 10 kg, or
+        a non-empty ``source``, or with a day after ``today``, is skipped: a missing amount is unknown, never
+        zero. Food names and every other field are never read. [] when unset, missing or unreadable; never raises."""
+        try:
+            today = date.today() if today is None else today
+            p = self.nutrition_file(env, home)
+            if p is None or not isinstance(today, date):
+                return []
+            rows = _rows(p.read_text(errors="replace"))
+        except Exception:  # noqa: BLE001 - unreadable nutrition data is no rows, never a traceback
+            return []
+        by_day = {}
+        for r in rows:
+            day, g, src = r.get("day"), r.get("produce_g"), r.get("source")
+            if not _valid_day(day) or date.fromisoformat(day) > today:
+                continue
+            if isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(g) or not 0 <= g < 10000:
+                continue
+            if not isinstance(src, str) or not src.strip():
+                continue
+            by_day[day] = {"day": day, "produce_g": float(g), "source": src}
+        return [by_day[d] for d in sorted(by_day)]
 
     def work_queue_dir(self, env: Optional[Mapping[str, str]] = None,
                        home: Optional[Path] = None) -> Optional[Path]:
