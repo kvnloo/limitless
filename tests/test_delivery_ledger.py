@@ -53,7 +53,7 @@ class Schema(LedgerCase):
     def test_one_table_with_the_agreed_columns(self):
         cols = [r[1] for r in self.db.execute("PRAGMA table_info(delivery)")]
         self.assertEqual(cols, ["id", "target", "job_id", "dedup_key", "window_class", "state", "reason", "body",
-                                "created_at", "release_after", "sent_at", "reserved_at"])
+                                "created_at", "release_after", "sent_at", "reserved_at", "carrier_id"])
         tables = [r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
         self.assertEqual(tables, ["delivery"])
 
@@ -111,7 +111,7 @@ class Reserve(LedgerCase):
         self.assertEqual(dl.used(self.db, T, DAY), 0)
 
     def test_bad_arguments_raise(self):
-        for kw in ({"window_class": "wind_down"}, {"hold": "cap"}, {"cap": 0}, {"day_start": NOW + 1}):
+        for kw in ({"window_class": "bogus"}, {"hold": "cap"}, {"cap": 0}, {"day_start": NOW + 1}):
             args = {"day_start": DAY, "now": NOW, **kw}
             with self.assertRaises(ValueError):
                 dl.reserve(self.db, T, "b", **args)
@@ -243,7 +243,7 @@ class Moves(LedgerCase):
         unknown = self.queued()
         dl.mark_unknown(self.db, unknown)
         expired = dl.reserve(self.db, T, "x", day_start=YESTERDAY, now=NOW - 13 * H, hold="sleep").id
-        dl.expire_old(self.db, NOW, 12 * H)
+        dl.expire_old(self.db, DAY)
         before = [dict(r) for r in self.db.execute("SELECT * FROM delivery ORDER BY id")]
         for move in (lambda: dl.mark_sent(self.db, sent, NOW), lambda: dl.mark_failed(self.db, sent),
                      lambda: dl.mark_unknown(self.db, sent), lambda: dl.mark_sent(self.db, held, NOW),
@@ -339,17 +339,17 @@ class Expire(LedgerCase):
         sent = dl.reserve(self.db, T, "sent", day_start=YESTERDAY, now=NOW - 13 * H).id
         dl.mark_sent(self.db, sent, NOW - 13 * H)
         total = self.db.execute("SELECT COUNT(*) FROM delivery").fetchone()[0]
-        self.assertEqual(dl.expire_old(self.db, NOW, 12 * H), 3)
+        self.assertEqual(dl.expire_old(self.db, DAY), 3)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM delivery").fetchone()[0], total)
         self.assertEqual([self.row(i)["state"] for i in old], ["expired"] * 3)
         self.assertEqual((self.row(new)["state"], self.row(sent)["state"]), ("held", "sent"))
-        self.assertEqual(dl.expire_old(self.db, NOW, 12 * H), 0)   # counted once
+        self.assertEqual(dl.expire_old(self.db, DAY), 0)   # counted once
         self.assertEqual([r["body"] for r in self.db.execute("SELECT body FROM delivery WHERE state = 'expired'")],
                          ["old 0", "old 1", "old 2"])
 
     def test_an_expired_row_cannot_move_again(self):
         i = dl.reserve(self.db, T, "x", day_start=YESTERDAY, now=NOW - 13 * H, hold="quiet").id
-        dl.expire_old(self.db, NOW, 12 * H)
+        dl.expire_old(self.db, DAY)
         with self.assertRaises(dl.IllegalTransition):
             dl.release(self.db, i, day_start=DAY, now=NOW)
         self.assertEqual(dl.due_held(self.db, NOW + 365 * 24 * H), [])

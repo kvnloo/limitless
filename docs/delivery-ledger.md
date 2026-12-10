@@ -42,25 +42,34 @@ CREATE TABLE IF NOT EXISTS delivery (
     job_id        TEXT,
     dedup_key     TEXT,
     window_class  TEXT NOT NULL CHECK (window_class IN ('peak', 'anytime', 'trough', 'bypass')),
-    state         TEXT NOT NULL CHECK (state IN ('held', 'queued', 'sent', 'failed', 'unknown', 'expired')),
+    state         TEXT NOT NULL CHECK (state IN ('held', 'folded', 'queued', 'sent', 'failed', 'unknown', 'expired')),
     reason        TEXT CHECK (reason IN ('cap', 'quiet', 'sleep', 'dedup', 'failed')),
     body          TEXT NOT NULL,
     created_at    REAL NOT NULL,
     release_after REAL,
     sent_at       REAL,
     reserved_at   REAL,            -- when the row took its budget slot; set exactly while it holds one
+    carrier_id    INTEGER REFERENCES delivery (id),   -- the message a folded row rides in
     CHECK ((state IN ('queued', 'sent', 'unknown')) = (reserved_at IS NOT NULL)),
+    CHECK ((state = 'folded') = (carrier_id IS NOT NULL)),
     CHECK (state <> 'held' OR reason IS NOT NULL),
     CHECK (state <> 'sent' OR sent_at IS NOT NULL)
 );
 CREATE INDEX IF NOT EXISTS delivery_target_state_created ON delivery (target, state, created_at);
 ```
 
-Two additions to the agreed column list, both open for review below:
+Three additions to the agreed column list:
 
 - `reserved_at`: the time the row took its slot. The budget counts on it, not on `created_at`, so a row held
   yesterday and released today counts today, and a failed row (slot freed) stops counting at once.
 - reason `failed`: the reason on a held row that came back from a failed send.
+- state `folded` and `carrier_id` (design: murtazox04, [#171](https://github.com/kvnloo/limitless/issues/171)):
+  a held row that rides in another message's digest. The carrier is already a real row, so there is no batches
+  table. A folded row takes no slot, and its `reserved_at` stays NULL, so the reservation CHECK still holds. The
+  second CHECK ties the state to the column in both directions.
+
+A table made before `folded` and `carrier_id` has to be recreated: nothing writes it yet, so there is no
+migration.
 
 The target is `platform:chat_id:thread_id`; the thread may be empty (`telegram:example-chat:`), the platform and
 chat may not.
@@ -78,8 +87,12 @@ Only these moves exist; anything else raises `IllegalTransition`.
              |                                                      |
              \--> held (cap|quiet|sleep|dedup) <--------------------/  (one held state, any reason)
                   +--release()------> queued   (budget checked again)
+                  +--fold (in a carrier's reserve)--> folded --carrier mark_failed()--> held
                   \--expire_old()---> expired  (counted, never deleted)
 ```
+
+A `folded` row is delivered exactly when its carrier is `sent` (one join), and stays `folded` while the carrier
+is `queued` or `unknown`.
 
 | from | to | call | slot |
 | --- | --- | --- | --- |
@@ -92,12 +105,18 @@ Only these moves exist; anything else raises `IllegalTransition`.
 | `unknown` | `sent` | `mark_sent(id, now)` (a slow send confirmed delivery) | kept; `sent_at` set |
 | `unknown` | `held` (reason `failed`) | `mark_failed(id, release_after)` (a slow send confirmed failure) | freed |
 | `held` | `queued` | `release(id, day_start, now, cap)` | taken, or stays held with reason `cap` |
-| `held` | `expired` | `expire_old(now, max_age_s)` | none |
+| `held` | `folded` | `reserve(..., fold=True)` on the carrier, same transaction; `flush_held` | none |
+| `folded` | `held` | `mark_failed(carrier_id)`, same transaction; reason and `release_after` kept | none |
+| `held` | `expired` | `expire_old(previous_day_start)` | none |
+
+`mark_sent(carrier)` and `mark_unknown(carrier)` change no folded row: `unknown` stays unknown, so a folded row
+is never released or expired while its carrier may have delivered. `due_held` and `expire_old` skip `folded`.
 
 `sent` and `expired` are final. `unknown` leaves only on a confirmed answer from the send that left it, as a
 pending row renamed unknown does on main: a delivery makes it `sent` (the same slot), a failure makes it `held`
 with reason `failed` (the slot freed). Nothing else moves it: it is never released, retried or expired. `failed`
-is in the state list as agreed, but no move writes it in this draft (see the open questions). A dedup hold never
+is a resting state only for a digest-only carrier (see Held rows) that the transport refused: it is not retried,
+and its rows are `held` again for the next digest. A dedup hold never
 comes due and can only expire.
 
 ## The budget
@@ -110,23 +129,57 @@ SELECT COUNT(*) FROM delivery
 
 - The budget day refills on a day boundary the caller gives (`day_start`: a local midnight or the wake event),
   never a rolling 24 h.
-- `reserve` decides in this order: a `dedup_key` already `queued`, `sent` or `unknown` for the target since
-  `day_start` holds with reason `dedup`; the caller's `hold` (`quiet` or `sleep`) holds with that reason; no slot
+- `reserve` decides in this order: a `dedup_key` already `queued`, `sent`, `unknown` or `folded` for the target
+  since `day_start`, or still `held`, holds with reason `dedup` (a second copy of a held message is not listed
+  twice in the digest); an event key (`once:...`, such as `once:wake_brief:<event time>`) is checked against all
+  time, not the budget day; the caller's `hold` (`quiet` or `sleep`) holds with that reason; no slot
   holds with reason `cap`; else `queued`.
 - `peak` gets one reserved last token: `anytime` and `trough` may fill only `cap - 1` slots, `peak` may fill all
   `cap`. A decision never borrows from tomorrow, so "shares an N-a-day budget" stays true. The default cap is
   `send_gate.DAILY_CAP` (six).
 - `failed` frees its slot; `unknown` (the transport may have delivered) keeps it.
+- `wind_down` (a window class in `docs/decision-window.md`) is stored as `anytime`.
 
 ## Held rows
 
 Held rows leave by one of three ways, and never silently:
 
-1. (a) as one digest riding the next allowed message (not in this draft: see the open questions);
+1. (a) as one digest riding the next allowed message, or sent alone at the window end (below);
 2. (b) a periodic pass: `due_held(now)` lists held rows whose `release_after` has passed, oldest first, and
    `release` moves each to `queued` if the budget has a slot;
-3. (c) after the max hold age, `expire_old(now, max_age_s)` moves them to `expired` and returns the count for
-   one count line ("N held messages expired"). No row is ever deleted.
+3. (c) after the max hold age, `expire_old(previous_day_start)` moves them to `expired` and returns the count
+   for one count line ("N held messages expired"). No row is ever deleted.
+
+### The digest (design: murtazox04, #171)
+
+The rule that shapes it: a folded row is delivered only when its carrier is delivered, and the ledger can put it
+back. The lesson is from Cue, where a closed batch became one new row, the batch's members kept only a batch id,
+and a failed send of that row handed nothing out again: the held messages were lost without a trace.
+
+- **Fold.** `reserve(..., fold=True)` makes a `queued` row a carrier. In the same `BEGIN IMMEDIATE`:
+  `UPDATE delivery SET state = 'folded', carrier_id = ? WHERE id IN (...) AND state = 'held'`. The rows are the
+  target's held rows that are due (`release_after` empty or passed), not dedup holds, oldest first. The
+  `Reservation` carries the ids and the `text` to send (the body, then the digest lines).
+- **Outcome.** The carrier's outcome is the folded rows' outcome. `mark_sent` and `mark_unknown` change nothing
+  on them. `mark_failed(carrier)` returns them to `held` in its own transaction, `carrier_id` cleared, their
+  original `reason` kept, so they are released the same way as before.
+- **Size** is counted in lines (the push shape caps at six). The carrier keeps its own lines. The digest gets the
+  lines that are left: one count line, then one line per held row (its title line, cut to 40 characters),
+  oldest first. When more rows are held than fit, the last line is "+K more held" and exactly those K rows stay
+  `held`, so the count always describes rows that still exist. They ride the next carrier or the window-end
+  flush. With fewer than two free lines, nothing is folded.
+- **No fold into `bypass`.** A failure alert with a recap of unrelated held messages under it is harder to read,
+  and it is the message that has to be clear.
+- **Window-end flush.** `flush_held(target, day_start, now)` is called by the core tick at the window end. When
+  the target has due held rows and no message went out in the last five minutes, it sends one digest-only
+  carrier that takes one slot like any message, in the window class of its most important row. With no slot,
+  everything stays held. Without the flush, a quiet evening followed by a quiet morning holds everything
+  until the max age, and the digest turns into an "N expired" line.
+- **Max hold age** is one budget day: `expire_old(previous_day_start)` expires a row only if it was created
+  before the previous `day_start`. A cap hold at 14:00 survives to the next `day_start` (up to 17 h later with a
+  07:00 wake), so every held row gets at least one budget refill and one window-end flush first.
+- A digest-only carrier that fails goes to `failed` and is not retried (a retried one would later be folded
+  into another digest); its rows are `held` again for the next flush.
 
 ## Bypass
 
@@ -166,19 +219,31 @@ after_s)` is the ledger form of kevin-push's pending -> unknown rename: one `UPD
 reserved more than `after_s` ago (`send_gate.PENDING_UNKNOWN_S`) to `unknown`. It keeps its slot and dedupe key,
 and a send that was only slow still settles its own row from `unknown`. Nothing calls it yet.
 
+## Review decisions
+
+Answered by murtazox04 (author of Cue, co-designer of this ledger) in
+[#171](https://github.com/kvnloo/limitless/issues/171). The digest design above is his.
+
+- Digest body cap: lines, not characters; the carrier keeps its own, the digest gets the rest minus one count
+  line, one line per held row, "+K more held" on overflow (The digest).
+- Max hold age default for `expire_old`: one budget day. A row expires only if it was created before the
+  previous `day_start`.
+- What a bypass counts against: nothing, as in the first draft. Its sources are already rate-limited, and a cap
+  would hide the messages that matter. A bypass row carries no digest.
+- A held row folded into a digest: its own state, `folded`, with `carrier_id`. Not `sent` with the carrier's
+  `sent_at`: `sent` needs `reserved_at` under the reservation CHECK, and it would need a second write that a
+  crash can skip. The truth lives in one row, the carrier.
+- Dedup span: the budget day for ordinary keys, forever for event keys (`once:wake_brief:<event time>`: the
+  event time already makes them unique). A second copy of a message that is already held is held as `dedup`.
+  `folded` is in the dedup states, so a repeat of a folded message is not sent on its own.
+- `wind_down`: mapped to `anytime`.
+- Flush and max hold age: both. The next allowed send is the cheap path; the window-end tick is the backstop.
+
 ## Open questions for review
 
-- Digest body cap: how many held rows, or characters, ride one digest before the rest wait for the next
-  message? (`held.jsonl` keeps a body to 1000 characters; the message shape keeps a push to six lines.)
-- Max hold age default for `expire_old`: 12 h (the send gate's dedupe span), one budget day, or per window
-  class?
-- What a bypass counts against: nothing (this draft), its own small cap, or the day budget once it is spent?
-- A held row folded into a digest: does it become `sent` with the carrier's `sent_at` and no `reserved_at` (so
-  it takes no slot of its own), or does it need its own state?
-- `failed` as a resting state: this draft goes queued -> held (reason `failed`) in one move, so no row ever
-  sits in `failed`. Keep the state for a permanent failure (no sender), or drop it?
+- `failed` as a resting state: a failed send still goes queued -> held (reason `failed`) in one move. The state
+  is written only for a failed digest-only carrier. Keep it for a permanent failure (no sender), or drop it?
 - `reserved_at`: is one more column acceptable, or should the budget count on `created_at` and a release
   insert a new row instead?
-- Dedup span: the current budget day (this draft), 12 h, or forever for event keys such as
-  `wake_brief:<event time>`? Should a second copy of a message that is already held also be held as `dedup`?
-- `wind_down` (a window class in `docs/decision-window.md`) is not in the ledger's list: map it to `anytime`?
+- Rows with no `release_after` (a `cap` hold the caller gave none): this draft treats them as due, so the next
+  carrier and the flush take them. Is that the intended reading of "held rows with `release_after <= now`"?
