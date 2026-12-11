@@ -142,7 +142,7 @@ class Digest(unittest.TestCase):
         self.assertEqual(self.states(ids), ["held"])
 
     def test_a_dedup_hold_is_never_folded_and_a_second_copy_of_a_held_message_is_a_dedup(self):
-        first = dl.reserve(self.db, T, "title", day_start=DAY, now=NOW - 2 * H, hold="sleep", dedup_key="k:x")
+        first = dl.reserve(self.db, T, "title", day_start=DAY, now=NOW - 2 * H, hold="sleep", release_after=NOW - H, dedup_key="k:x")
         again = dl.reserve(self.db, T, "title", day_start=DAY, now=NOW - H, dedup_key="k:x")
         self.assertEqual((first.state, again.state, again.reason), ("held", "held", "dedup"))
         r = self.carrier()
@@ -150,7 +150,7 @@ class Digest(unittest.TestCase):
         self.assertEqual(self.row(again.id)["state"], "held")
 
     def test_a_repeat_of_a_folded_message_is_held_as_dedup(self):
-        dl.reserve(self.db, T, "title", day_start=DAY, now=NOW - 2 * H, hold="sleep", dedup_key="k:x")
+        dl.reserve(self.db, T, "title", day_start=DAY, now=NOW - 2 * H, hold="sleep", release_after=NOW - H, dedup_key="k:x")
         self.carrier()
         again = dl.reserve(self.db, T, "title", day_start=DAY, now=NOW + 1, dedup_key="k:x")
         self.assertEqual((again.state, again.reason), ("held", "dedup"))
@@ -175,8 +175,27 @@ class Digest(unittest.TestCase):
         self.assertEqual((self.row(out.id)["state"], self.row(out.id)["reserved_at"]), ("failed", None))
         self.assertEqual(self.states(ids), ["held"])
         self.assertEqual(dl.used(self.db, T, DAY), 0)
-        again = dl.flush_held(self.db, T, day_start=DAY, now=NOW + 1)   # the failed row is not folded
+        again = dl.flush_held(self.db, T, day_start=DAY, now=NOW + dl.FLUSH_RETRY_S + 1)   # the failed row is not folded
         self.assertEqual(again.folded, tuple(ids))
+
+    def test_two_ticks_inside_the_retry_delay_after_a_failure_make_one_digest_row(self):   # murtazox04, #211
+        self.cap_hold("t", NOW - H)
+        for now in (NOW, NOW + 1, NOW + 2):
+            out = dl.flush_held(self.db, T, day_start=DAY, now=now)
+            if out:
+                dl.mark_failed(self.db, out.id)
+        n = lambda: self.db.execute("SELECT COUNT(*) FROM delivery WHERE job_id = ?", (dl.DIGEST_JOB,)).fetchone()[0]
+        self.assertEqual(n(), 1)
+        self.assertIsNotNone(dl.flush_held(self.db, T, day_start=DAY, now=NOW + dl.FLUSH_RETRY_S + 1))
+        self.assertEqual(n(), 2)
+
+    def test_a_quiet_or_sleep_hold_without_release_after_is_refused_and_a_cap_hold_is_due_at_once(self):
+        for hold in dl.HOLD_REASONS:
+            with self.assertRaises(ValueError):
+                dl.reserve(self.db, T, "x", day_start=DAY, now=NOW, hold=hold)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM delivery").fetchone()[0], 0)
+        cap_id = self.cap_hold("t", NOW - H)
+        self.assertEqual([r["id"] for r in dl.due_held(self.db, NOW)], [cap_id])
 
     def test_a_rolled_back_fold_leaves_every_row_held(self):
         ids = [self.cap_hold("t", NOW - H)]
