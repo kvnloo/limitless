@@ -27,13 +27,23 @@ the registry in `kvnloo/z0` in the same change; do not let this file drift on it
 - FIT ride import (`limitless/fit_ride.py`, `bin/limitless-import-fit`).
 - `limitless-doctor` (`limitless/doctor.py`): a read-only report of this plugin's own inputs and contracts.
 
-### Verdict: intended contract, not shipped
+### Verdict: shipped contract (`limitless/verdict.py`)
 
-The z0 charter calls for a thin, read-only `verdict.json`: wellbeing holds and the current mode, nothing else.
-There is no `verdict.json` in this repo today (grep finds none). Do not describe it as existing, and do not add
-it without a schema, a test and a registry update. When it lands, one rule is fixed: authority, approval and
-secret blockers always bypass wellbeing holds. A wellbeing hold may delay a nudge. It may never delay or block
-an approval, an authority check or a secret guard.
+`verdict.json` is a slim, read-only file: wellbeing hold and the active mode, nothing else. Schema
+`limitless.verdict.v0`: `schema_version`, `generated_at`, `ttl_seconds`, `mode`, `hold_active`, `hold_reason`,
+`window_state`, `bypass_classes` (`authority`, `approval`, `secret`). `write_verdict` is atomic (0600 temp file,
+then replace). `read_verdict` fails open: a missing, corrupt, wrong-schema, stale or future-dated file reads as no
+verdict, which means no hold. `evaluate_delivery` always lets authority, approval and secret through
+(`allow=True, bypassed_hold=True`) in every mode; only nudge, digest and proactive classes are held. A wellbeing
+hold may delay a nudge. It may never delay or block an approval, an authority check or a secret guard.
+`format_session_start_header` returns "" (0 bytes) when not interactive or when there is nothing to announce.
+The doctor shows a `verdict` row (a `source` row, so `--strict` ignores it).
+
+### Glide attention discovery
+
+`glide_provider.attention_path` keeps explicit overrides (`LIMITLESS_GLIDE_ATTENTION`, config `glide_attention`).
+With none, it returns the first existing of: `GLIDE_ATTENTION_PATH`, `<HERMES_HOME>/glide/attention.json`, the tek
+profile's `glide/attention.json`, `~/.local/state/glide/attention.json`, `~/.config/glide/attention.json`.
 
 ## Not here
 
@@ -41,7 +51,10 @@ These belong to other repos or are being moved out. Do not extend them here; sen
 
 - Message transport: `limitless/push_telegram_relay.py`, `limitless/push_sender.py`, `bin/kevin-push` and the
   sender-reply/confirm jobs. They are migrating to a dedicated Telegram transport plugin. Bug fixes that keep
-  production working are fine; new transport features are not.
+  production working are fine; new transport features are not. Do not delete them until the transport plugin
+  is live. Registry follow-up (z0) is owned by the z0 maintainers.
+- `flow-director` is a separate JS timing library with no PID controller. `flow_metrics.py` and `flow_ledger.py`
+  here are app-activity span and ledger code; there is no duplicate to swap.
 - Wearable and desktop data collectors (`aw_*`, `open_wearables*`, `screen_collect`, `noop_*`): Limitless reads
   what they write. It does not own collection.
 - `apps/form` and the recipes under `limitless/form`: a separate product surface.

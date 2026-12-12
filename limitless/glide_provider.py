@@ -9,7 +9,9 @@ Glide (https://github.com/kvnloo/glide, ``glide/attention.py``) keeps one JSON f
      "nudged": "YYYY-MM-DD" | "",
      "wind_down": {"started": epoch_s, "by": "nudge" | "manual", "ended": epoch_s | null}}  # newer Glide
 
-This module only reads it. The mapping, from Glide's own events:
+This module only reads it. Where: ``LIMITLESS_GLIDE_ATTENTION``, else config ``glide_attention``, else
+Glide's canonical order (first existing file): ``GLIDE_ATTENTION_PATH``, ``<HERMES_HOME>/glide/attention.json``,
+the tek profile, ``~/.local/state/glide``, ``~/.config/glide``. The mapping, from Glide's own events:
 
 - a running block (``block.start <= now < block.end``) -> ``peak``, since ``focus_start``,
   ``hold_asks=True`` (Glide holds every non-critical ask until the block ends);
@@ -85,17 +87,50 @@ def wind_down_event(data, now) -> Optional[dict]:
     return {"started": started, "ended": ended, "by": by if isinstance(by, str) and by in BY else BY_UNKNOWN}
 
 
-def attention_path(env: Mapping[str, str], cfg: Mapping) -> Optional[str]:
-    """$LIMITLESS_GLIDE_ATTENTION, else ``glide_attention`` in ``cfg``; None when neither is a non-empty string."""
+GLIDE_ENV_KEY = "GLIDE_ATTENTION_PATH"
+HERMES_ENV_KEY = "HERMES_HOME"
+_REL = Path("glide") / "attention.json"
+
+
+def canonical_candidates(env: Mapping[str, str], home: Optional[Path] = None) -> list:
+    """Glide's canonical read order for attention.json (``glide.attention.attention_read_candidates``), as
+    paths, first match wins: $GLIDE_ATTENTION_PATH, <HERMES_HOME>/glide/attention.json, the tek profile,
+    ~/.local/state/glide, ~/.config/glide. Nothing is checked for existence; duplicates are dropped."""
+    user = Path.home() if home is None else Path(home)
+    hermes = env.get(HERMES_ENV_KEY)
+    found = [env.get(GLIDE_ENV_KEY), Path(hermes) / _REL if isinstance(hermes, str) and hermes.strip() else None,
+             user / ".hermes" / "profiles" / "tek" / _REL, user / ".local" / "state" / _REL,
+             user / ".config" / _REL]
+    out: list = []
+    for c in found:
+        if isinstance(c, str):
+            c = Path(c).expanduser() if c.strip() else None
+        if c is not None and str(c) not in out:
+            out.append(str(c))
+    return out
+
+
+def attention_path(env: Mapping[str, str], cfg: Mapping, home: Optional[Path] = None) -> Optional[str]:
+    """$LIMITLESS_GLIDE_ATTENTION, else ``glide_attention`` in ``cfg`` (explicit overrides, used as given even
+    if the file is missing); else the first existing file of Glide's canonical order (canonical_candidates).
+    None when nothing is set and no canonical file exists."""
     path = env.get(ENV_KEY) or cfg.get(CONFIG_KEY)
-    return path if isinstance(path, str) and path else None
+    if isinstance(path, str) and path:
+        return path
+    for cand in canonical_candidates(env, home):
+        try:
+            if os.path.isfile(cand):
+                return cand
+        except OSError:
+            continue
+    return None
 
 
 def attention(env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None) -> Optional[dict]:
-    """Glide's attention.json as a dict (path as GlideProvider.from_config), or None when it is not
-    configured, unreadable or not an object. Read-only; wind_down.line reads its ``nudged`` night."""
+    """Glide's attention.json as a dict (path as GlideProvider.from_config: an explicit override, else the
+    canonical fallback order), or None when it is not found, unreadable or not an object. Read-only; wind_down.line reads its ``nudged`` night."""
     env = os.environ if env is None else env
-    path = attention_path(env, config(env, home))
+    path = attention_path(env, config(env, home), home)
     if path is None:
         return None
     try:
@@ -153,7 +188,7 @@ def source_status(env: Optional[Mapping[str, str]], home: Optional[Path], now) -
     GlideProvider.from_config finds it (env first, then config), then path_status at ``now``. Never raises."""
     try:
         env = os.environ if env is None else env
-        return path_status(attention_path(env, config(env, home)), now)
+        return path_status(attention_path(env, config(env, home), home), now)
     except Exception:  # noqa: BLE001 - a status in words, never a traceback
         return UNREADABLE
 
@@ -175,7 +210,7 @@ class GlideProvider:
                     now: Now = None, **kw) -> Optional["GlideProvider"]:
         """Path from $LIMITLESS_GLIDE_ATTENTION, else ``glide_attention`` in config.json; None if neither."""
         env = os.environ if env is None else env
-        path = attention_path(env, config(env, home))
+        path = attention_path(env, config(env, home), home)
         return cls(path, now=now, **kw) if path is not None else None
 
     def _read_now(self) -> Optional[float]:

@@ -54,6 +54,7 @@ dir is `LIMITLESS_STATE`, else `"state"` there).
 | `export context packet`, after the Sleep mode source row | export | config `context_packet_path` is set and the packet there was written (`limitless-context-packet --write`) within `STALE_H` by its own `generated_at` | set but not written yet; older than `STALE_H`; or the file is not a `limitless.context/1` packet | | `context_packet_path` is unset (the default) ([context-packet.md](context-packet.md)) |
 | `export Open Wearables`, before the NOOP job | export | config `open_wearables_export` is `dry_run` or `write` and the last `limitless-ow-export` run read the server within `STALE_H` (`open-wearables.json`) | on but it has not run yet; its last good run is older; or `failing:` its last run could not read the server or write the sleep file (the plain reason) | | `open_wearables_export` is `off` (the default) ([open-wearables.md](open-wearables.md)) |
 | `job NOOP export`, last | job | config `noop_export` is `dry_run` or `write` and the export ran after the newest sync that copied the NOOP database, and exported (`noop-export.json`) | a sync copied the NOOP database and it has not run after it yet; no sync has copied it yet; or its last run found nothing to export (the plain reason) or could not write a file | | `noop_export` is `off` (the default) ([noop-export.md](noop-export.md)) |
+| `verdict`, last | source | verdict.json (`limitless.verdict.v0`) in the state dir is present, valid and younger than its `ttl_seconds` (`fresh`) | missing, corrupt or stale: no fresh verdict; readers fail open to no hold | | never an error: not counted by `--strict` |
 
 The thresholds are the plugin's own (`envelope.STALE_H`, the one `limitless_status` and the labeler use); the
 doctor adds none. A tool row comes from calling that tool's plugin function with `{}` the way its handler does
@@ -457,6 +458,7 @@ export context packet: off: the context packet is not written (config context_pa
 sleep coverage: off: no wearable sleep file: set "sleep_file" in config.json
 export Open Wearables: off: the Open Wearables export is off (config open_wearables_export)
 job NOOP export: off: the NOOP export job is off (config noop_export)
+verdict: missing: no fresh verdict: readers fail open to no hold
 $ limitless-doctor --strict > /dev/null; echo $?
 1
 $ limitless-doctor | grep '^uptime'   # the loop stopped for two days; only the newest runs name inputs
