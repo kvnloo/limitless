@@ -1,12 +1,18 @@
 """Delivery ledger: one sqlite row per message to one target, and the moves between its states (design draft).
 
 Design note: docs/delivery-ledger.md. Nothing reads or writes this ledger yet: kevin-push and the jobs runner
-still use sent.json and held.jsonl.
+still use sent.json and held.jsonl. The digest design (folded rows, carrier, flush, max hold age) is
+murtazox04's, from kvnloo/limitless#171.
 
 One table, one row per message, a ``state`` column. A move is one ``UPDATE ... WHERE id = ? AND state = ?``;
 when it changes no row the move was not allowed from the row's state and ``IllegalTransition`` is raised. The
 budget check and the insert of the ``queued`` row (``reserve``), and the check and the move held -> queued
 (``release``), each run in one ``BEGIN IMMEDIATE`` transaction, so two writers cannot both take the last slot.
+
+A held message leaves in a digest riding a carrier: ``reserve(..., fold=True)`` moves the held rows to
+``folded`` (``carrier_id`` set) in the carrier's own transaction, and the carrier's outcome is theirs:
+``mark_sent`` and ``mark_unknown`` change nothing on them, ``mark_failed`` puts them back to ``held``.
+``flush_held`` sends a digest-only carrier at the window end.
 
 The budget of a target is the number of its non-bypass rows that hold a slot (``queued``, ``sent``, ``unknown``)
 reserved since ``day_start``. The caller names the day start (a local midnight, a wake event): there is no
@@ -21,10 +27,17 @@ from typing import NamedTuple
 
 DEFAULT_CAP = 6   # send_gate.DAILY_CAP: the same N-a-day budget
 WINDOW_CLASSES = ("peak", "anytime", "trough", "bypass")
-STATES = ("held", "queued", "sent", "failed", "unknown", "expired")
+WINDOW_ALIASES = {"wind_down": "anytime"}   # docs/decision-window.md's wind_down is an anytime message here
+STATES = ("held", "folded", "queued", "sent", "failed", "unknown", "expired")
 REASONS = ("cap", "quiet", "sleep", "dedup", "failed")
 COUNTED = ("queued", "sent", "unknown")   # the states that hold a budget slot
 HOLD_REASONS = ("quiet", "sleep")          # the holds a caller decides; cap and dedup are decided here
+PUSH_LINES = 6         # the push shape's cap: a carrier and the digest under it share these lines
+DIGEST_WIDTH = 40      # a held row's title line is cut to this many characters in the digest
+FLUSH_QUIET_S = 300.0  # flush_held sends nothing when a message went out within this many seconds
+FLUSH_RETRY_S = 300.0  # flush_held waits this long after a failed digest before building another
+DIGEST_JOB = "digest"  # job_id of a digest-only carrier
+EVENT_KEY_PREFIX = "once:"   # an event key (once:wake_brief:<event time>) dedupes forever, not for one budget day
 
 SCHEMA = """\
 CREATE TABLE IF NOT EXISTS delivery (
@@ -33,14 +46,16 @@ CREATE TABLE IF NOT EXISTS delivery (
     job_id        TEXT,
     dedup_key     TEXT,
     window_class  TEXT NOT NULL CHECK (window_class IN ('peak', 'anytime', 'trough', 'bypass')),
-    state         TEXT NOT NULL CHECK (state IN ('held', 'queued', 'sent', 'failed', 'unknown', 'expired')),
+    state         TEXT NOT NULL CHECK (state IN ('held', 'folded', 'queued', 'sent', 'failed', 'unknown', 'expired')),
     reason        TEXT CHECK (reason IN ('cap', 'quiet', 'sleep', 'dedup', 'failed')),
     body          TEXT NOT NULL,
     created_at    REAL NOT NULL,
     release_after REAL,
     sent_at       REAL,
     reserved_at   REAL,            -- when the row took its budget slot; set exactly while it holds one
+    carrier_id    INTEGER REFERENCES delivery (id),   -- the message a folded row rides in
     CHECK ((state IN ('queued', 'sent', 'unknown')) = (reserved_at IS NOT NULL)),
+    CHECK ((state = 'folded') = (carrier_id IS NOT NULL)),
     CHECK (state <> 'held' OR reason IS NOT NULL),
     CHECK (state <> 'sent' OR sent_at IS NOT NULL)
 );
@@ -54,8 +69,10 @@ SELECT COUNT(*) FROM delivery
 
 DEDUP_SQL = """\
 SELECT 1 FROM delivery
- WHERE target = ? AND dedup_key = ? AND state IN ('queued', 'sent', 'unknown')
-   AND reserved_at >= ? LIMIT 1"""
+ WHERE target = ? AND dedup_key = ?
+   AND ((state IN ('queued', 'sent', 'unknown') AND reserved_at >= ?)
+        OR (state = 'folded' AND carrier_id IN (SELECT id FROM delivery WHERE reserved_at >= ?))
+        OR (state = 'held' AND reason <> 'dedup')) LIMIT 1"""
 
 
 class IllegalTransition(ValueError):
@@ -66,6 +83,8 @@ class Reservation(NamedTuple):
     id: int
     state: str            # "queued" or "held"
     reason: "str | None"  # None when queued, else cap | quiet | sleep | dedup
+    folded: tuple = ()    # ids of the held rows this carrier took with it, oldest first
+    text: "str | None" = None   # what to send: the body, then the digest lines; None for a held row
 
 
 def open_ledger(path, timeout: float = 30.0) -> sqlite3.Connection:
@@ -133,7 +152,45 @@ def _fits(conn, target, window_class, day_start, cap) -> bool:
 
 
 def _duplicate(conn, target, dedup_key, day_start) -> bool:
-    return dedup_key is not None and conn.execute(DEDUP_SQL, (target, dedup_key, day_start)).fetchone() is not None
+    if dedup_key is None:
+        return False
+    since = float("-inf") if dedup_key.startswith(EVENT_KEY_PREFIX) else day_start
+    return conn.execute(DEDUP_SQL, (target, dedup_key, since, since)).fetchone() is not None
+
+
+def _digest(rows, free: int) -> tuple:
+    """The held ``rows`` (oldest first) that fit ``free`` lines, and the lines: a count line, one title line per
+    row (cut to DIGEST_WIDTH), and when rows are left over a last "+K more held" line. Under two free lines, or
+    when not even one row fits beside the overflow line, nothing is folded. Returns ``(ids, lines)``."""
+    room = free - 1
+    if room < 1 or not rows:
+        return (), []
+    shown = rows if len(rows) <= room else rows[:room - 1]
+    if not shown:
+        return (), []
+    lines = [f"{len(shown)} held message{'s' if len(shown) > 1 else ''}:"]
+    for r in shown:
+        title = (r["body"].strip().splitlines() or [""])[0].strip()
+        lines.append(title if len(title) <= DIGEST_WIDTH else title[:DIGEST_WIDTH - 1] + "…")
+    if len(shown) < len(rows):
+        lines.append(f"+{len(rows) - len(shown)} more held")
+    return tuple(r["id"] for r in shown), lines
+
+
+def _foldable(conn, target, now) -> list:
+    """Held rows of ``target`` a carrier may take: not a dedup hold, not a digest-only carrier, and due
+    (``release_after`` empty or passed), oldest first."""
+    return conn.execute(
+        "SELECT id, body, window_class FROM delivery WHERE target = ? AND state = 'held' AND reason <> 'dedup'"
+        " AND (job_id IS NULL OR job_id <> ?) AND (release_after IS NULL OR release_after <= ?)"
+        " ORDER BY created_at, id", (target, DIGEST_JOB, now)).fetchall()
+
+
+def _fold(conn, carrier_id: int, ids: tuple) -> None:
+    for row_id in ids:
+        cur = conn.execute("UPDATE delivery SET state = 'folded', carrier_id = ? WHERE id = ? AND state = 'held'",
+                           (carrier_id, row_id))
+        assert cur.rowcount == 1, "_fold must run inside the BEGIN IMMEDIATE that read these rows"
 
 
 def used(conn, target: str, day_start: float) -> int:
@@ -143,19 +200,29 @@ def used(conn, target: str, day_start: float) -> int:
 
 def reserve(conn, target: str, body: str, *, day_start: float, now: float, cap: int = DEFAULT_CAP,
             window_class: str = "anytime", job_id: "str | None" = None, dedup_key: "str | None" = None,
-            hold: "str | None" = None, release_after: "float | None" = None) -> Reservation:
+            hold: "str | None" = None, release_after: "float | None" = None, fold: bool = False) -> Reservation:
     """Insert one row for a message to ``target``: ``queued`` when it may go now (it takes its budget slot at
     once), else ``held`` with its reason. In one BEGIN IMMEDIATE, in this order:
 
-    1. ``dedup_key`` already queued, sent or unknown for this target since ``day_start``: held, ``dedup``.
+    1. ``dedup_key`` already queued, sent, unknown, folded or held for this target (since ``day_start``; an
+       ``once:`` event key: ever): held, ``dedup``.
     2. ``hold`` (``quiet`` or ``sleep``, the caller's own check): held with that reason.
     3. the budget has no slot for this class: held, ``cap``.
     4. queued.
 
-    ``release_after`` is stored on a held row for ``due_held`` (never on a dedup hold: a duplicate never goes)."""
+    ``release_after`` is stored on a held row for ``due_held`` (never on a dedup hold: a duplicate never goes).
+    A ``quiet`` or ``sleep`` hold requires it; only ``cap`` and ``failed`` rows may have it empty (due at once).
+    ``window_class`` ``wind_down`` is stored as ``anytime``.
+
+    ``fold=True`` makes a ``queued`` row a carrier: in the same transaction the target's due held rows that fit
+    in the lines the body leaves (PUSH_LINES) become ``folded`` with this row as ``carrier_id`` and take no slot.
+    The result's ``text`` is the body then the digest lines; send that. A ``bypass`` row never carries a digest."""
+    window_class = WINDOW_ALIASES.get(window_class, window_class)
     _check_args(target, window_class, day_start, now, cap)
     if hold is not None and hold not in HOLD_REASONS:
         raise ValueError(f"hold must be one of {HOLD_REASONS}: {hold!r}")
+    if hold is not None and release_after is None:
+        raise ValueError(f"a {hold} hold needs release_after: flush_held cannot tell when {hold} ends")
     if not isinstance(body, str):
         raise ValueError("body must be a str")
     conn.execute("BEGIN IMMEDIATE")
@@ -173,11 +240,18 @@ def reserve(conn, target: str, body: str, *, day_start: float, now: float, cap: 
             " release_after, reserved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (target, job_id, dedup_key, window_class, state, reason, body, now, release_after,
              now if state == "queued" else None))
+        folded, text = (), None
+        if state == "queued":
+            text = body
+            if fold and window_class != "bypass":
+                folded, lines = _digest(_foldable(conn, target, now), PUSH_LINES - len(body.splitlines()))
+                _fold(conn, cur.lastrowid, folded)
+                text = "\n".join([body, *lines]) if lines else body
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
         raise
-    return Reservation(cur.lastrowid, state, reason)
+    return Reservation(cur.lastrowid, state, reason, folded, text)
 
 
 def _state(conn, row_id) -> "str | None":
@@ -198,14 +272,15 @@ def _move(conn, row_id: int, frm, to: str, sets: str = "", args: tuple = ()) -> 
 
 def mark_sent(conn, row_id: int, now: float) -> None:
     """queued or unknown -> sent: the transport said it delivered (from ``unknown``: a slow send confirmed
-    after its row was named unknown). The row keeps its slot."""
+    after its row was named unknown). The row keeps its slot. Rows folded into it are not touched: a folded
+    row is delivered when its carrier is ``sent``."""
     _move(conn, row_id, ("queued", "unknown"), "sent", ", sent_at = ?", (now,))
 
 
 def mark_unknown(conn, row_id: int) -> None:
     """queued -> unknown: the transport may have delivered (a timeout, a crash mid-send). The row keeps its
     slot and is never replayed; it leaves ``unknown`` only on a confirmed answer (``mark_sent``,
-    ``mark_failed``)."""
+    ``mark_failed``). Rows folded into it stay ``folded``: neither released nor expired."""
     _move(conn, row_id, "queued", "unknown")
 
 
@@ -222,9 +297,24 @@ def name_stale_unknown(conn, now: float, after_s: float) -> int:
 
 def mark_failed(conn, row_id: int, release_after: "float | None" = None) -> None:
     """queued or unknown -> held, reason ``failed``: the transport said it did not deliver. The slot is freed
-    (its ``reserved_at`` is cleared) and the row waits for ``release`` like any other held row."""
-    _move(conn, row_id, ("queued", "unknown"), "held",
-          ", reason = 'failed', reserved_at = NULL, release_after = ?", (release_after,))
+    (its ``reserved_at`` is cleared) and the row waits for ``release`` like any other held row. The rows folded
+    into it go back to ``held`` in the same transaction, ``carrier_id`` cleared and their own reason kept. A
+    digest-only carrier (``flush_held``) goes to ``failed`` instead and is not retried: its rows are held again
+    and the next flush makes a new digest."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = conn.execute("SELECT job_id FROM delivery WHERE id = ?", (row_id,)).fetchone()
+        if row is not None and row["job_id"] == DIGEST_JOB:
+            _move(conn, row_id, ("queued", "unknown"), "failed", ", reserved_at = NULL")
+        else:
+            _move(conn, row_id, ("queued", "unknown"), "held",
+                  ", reason = 'failed', reserved_at = NULL, release_after = ?", (release_after,))
+        conn.execute("UPDATE delivery SET state = 'held', carrier_id = NULL WHERE carrier_id = ? AND state = 'folded'",
+                     (row_id,))
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
 
 
 def release(conn, row_id: int, *, day_start: float, now: float, cap: int = DEFAULT_CAP) -> Reservation:
@@ -252,11 +342,12 @@ def release(conn, row_id: int, *, day_start: float, now: float, cap: int = DEFAU
 
 
 def due_held(conn, now: float) -> list:
-    """The held rows a periodic pass may try to ``release`` now: ``release_after`` set and passed, oldest first.
-    Dedup holds never come due."""
+    """The held rows a periodic pass may try to ``release`` now: ``release_after`` empty (``cap`` and
+    ``failed`` rows) or passed, oldest first. Dedup holds never come due; a ``folded`` row is not held and
+    never comes due."""
     return [dict(r) for r in conn.execute(
-        "SELECT * FROM delivery WHERE state = 'held' AND reason <> 'dedup' AND release_after IS NOT NULL"
-        " AND release_after <= ? ORDER BY created_at, id", (now,))]
+        "SELECT * FROM delivery WHERE state = 'held' AND reason <> 'dedup'"
+        " AND (release_after IS NULL OR release_after <= ?) ORDER BY created_at, id", (now,))]
 
 
 class LedgerNotEmpty(RuntimeError):
@@ -329,10 +420,49 @@ def import_legacy(conn, target: str, sent: list, held_rows: list, *, day_start: 
     return out
 
 
-def expire_old(conn, now: float, max_age_s: float) -> int:
-    """held -> expired for every row held since ``now - max_age_s`` or earlier; returns how many moved, for the
-    one count line. No row is ever deleted."""
-    if max_age_s < 0:
-        raise ValueError("max_age_s must not be negative")
-    return conn.execute("UPDATE delivery SET state = 'expired' WHERE state = 'held' AND created_at <= ?",
-                        (now - max_age_s,)).rowcount
+def expire_old(conn, previous_day_start: float) -> int:
+    """held -> expired for every row created before ``previous_day_start``, the start of the budget day before
+    the current one; returns how many moved, for the one count line. Every held row so gets at least one budget
+    refill and one window-end flush first. ``folded`` rows are not touched: their carrier decides them. No row
+    is ever deleted."""
+    return conn.execute("UPDATE delivery SET state = 'expired' WHERE state = 'held' AND created_at < ?",
+                        (previous_day_start,)).rowcount
+
+
+_IMPORTANCE = {"peak": 0, "bypass": 0, "anytime": 1, "trough": 2}
+
+
+def flush_held(conn, target: str, *, day_start: float, now: float, cap: int = DEFAULT_CAP,
+               quiet_s: float = FLUSH_QUIET_S) -> "Reservation | None":
+    """The window-end tick. When ``target`` has due held rows and no message went out in the last ``quiet_s``
+    seconds, send one digest-only carrier: it takes one slot like any message, in the window class of its most
+    important row (``bypass`` rows count as ``peak``), and folds the oldest rows that fit PUSH_LINES. With no
+    slot, or nothing to fold, returns None and every row stays held. A failed digest-only carrier is not
+    retried (``mark_failed``) and counts as recent by ``created_at`` for ``FLUSH_RETRY_S``, so a dead transport
+    is tried once per that delay, not once per tick. A ``cap`` or ``failed`` row with no ``release_after`` is
+    due at once: the caller must not run this inside the recipient's quiet or sleep window."""
+    _check_args(target, "anytime", day_start, now, cap)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        out = None
+        rows = _foldable(conn, target, now)
+        recent = conn.execute(
+            "SELECT 1 FROM delivery WHERE target = ? AND (reserved_at > ?"
+            " OR (job_id = ? AND state = 'failed' AND created_at > ?)) LIMIT 1",
+            (target, now - quiet_s, DIGEST_JOB, now - FLUSH_RETRY_S)).fetchone()
+        if rows and recent is None:
+            cls = min((r["window_class"] for r in rows), key=_IMPORTANCE.__getitem__)
+            cls = "peak" if cls == "bypass" else cls
+            ids, lines = _digest(rows, PUSH_LINES)
+            if ids and _fits(conn, target, cls, day_start, cap):
+                text = "\n".join(lines)
+                cur = conn.execute(
+                    "INSERT INTO delivery (target, job_id, window_class, state, body, created_at, reserved_at)"
+                    " VALUES (?, ?, ?, 'queued', ?, ?, ?)", (target, DIGEST_JOB, cls, text, now, now))
+                _fold(conn, cur.lastrowid, ids)
+                out = Reservation(cur.lastrowid, "queued", None, ids, text)
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    return out
