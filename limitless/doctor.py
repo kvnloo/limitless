@@ -465,6 +465,21 @@ def glide_source_row(cfg: Mapping, now: float, env: Optional[Mapping[str, str]] 
     return _row(GLIDE_SOURCE_ROW, "source", LIVE if got.startswith("ok: ") else MISSING, got)
 
 
+VERDICT_ROW = "verdict"
+
+
+def verdict_row(cfg: Mapping, now: float, env: Optional[Mapping[str, str]] = None) -> dict:
+    """Whether verdict.json (limitless.verdict.v0) in the state dir reads fresh: live with ``fresh``, or
+    missing with ``no verdict yet`` (readers fail open to no hold, so this is information, never an error).
+    Words only. Kind ``source``: --strict does not count it. Read-only."""
+    from . import verdict
+    env = os.environ if env is None else env
+    got = verdict.read_verdict(state_path(cfg, env), now=now)
+    if got is None:
+        return _row(VERDICT_ROW, "source", MISSING, "no fresh verdict: readers fail open to no hold")
+    return _row(VERDICT_ROW, "source", LIVE, "fresh")
+
+
 RIDES_SOURCE_ROW = "rides source"
 RIDES_HINT = "set rides_file to the rides export (a relative path is in the state dir)"
 RIDES_MAX_SOURCES = 3
@@ -1382,7 +1397,7 @@ def report(cfg: Mapping, now: float) -> list:
     (rides_source_row), the owner beacons when any is set (owner_beacon_row), the local labeler
     (local_labeler_row), each tool in plugin.yaml, the context
     packet (context_packet_row), the Open Wearables export (open_wearables_row), the NOOP export job
-    (noop_export_row). The NOOP MCP server's row (noop_mcp_row) comes right after the tools, then whether
+    (noop_export_row), then the verdict file's (verdict_row, last). The NOOP MCP server's row (noop_mcp_row) comes right after the tools, then whether
     Hermes' cron gate gets the plugin's window (cron_window_provider_row), then whether the host job scripts are
     in place and current (host_scripts_row), then whether the host's cron job records match this plugin's payloads
     (host_jobs_row), then the desktop's ActivityWatch
@@ -1416,7 +1431,7 @@ def report(cfg: Mapping, now: float) -> list:
              sender_ingest_row(reader, cfg, now), fit_import_row(reader, cfg, now), sender_confirm_row(reader, cfg, now), voice_miq_row(reader, cfg, now), outage_recap_row(reader, cfg, now),
              sleep_source_row(cfg)]
     rows += [context_packet_row(cfg, now), sleep_coverage_row(reader, now), open_wearables_row(reader, cfg, now),
-             noop_export_row(reader, cfg, now)]
+             noop_export_row(reader, cfg, now), verdict_row(cfg, now)]
     return [dict(r, reason=words(r["reason"])) for r in rows]
 
 

@@ -260,6 +260,22 @@ def regen(glide_src):
            "anchor": ANCHOR, "states": {k: states[k] for k in STEPS}, "malformed_load": states["malformed_load"]}
     GOLDEN.write_text(json.dumps(doc, indent=1) + "\n")
 
+class Discovery(Tmp):
+    """The provider finds Glide's file through the same fallback order as Glide."""
+
+    def test_hermes_home_glide_dir_is_found_with_no_override(self):
+        hh = os.path.join(self.dir, "hh")
+        os.makedirs(os.path.join(hh, "glide"))
+        p = os.path.join(hh, "glide", "attention.json")
+        open(p, "w").write("{}")
+        self.assertEqual(gp.attention_path({"HERMES_HOME": hh}, {}, home=self.dir), p)
+
+    def test_explicit_env_wins_over_the_fallbacks(self):
+        self.assertEqual(gp.attention_path({gp.ENV_KEY: "x.json"}, {}, home=self.dir), "x.json")
+
+    def test_nothing_found_is_none(self):
+        self.assertIsNone(gp.attention_path({}, {}, home=self.dir))
+
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--regen"]:

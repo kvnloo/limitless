@@ -396,10 +396,10 @@ class Doctor(Base):
         self.config()
         with mock.patch.dict(os.environ, self.env):
             rows = doctor.report({"state": str(self.st)}, NOW)
-        self.assertEqual(rows[-1]["name"], "job NOOP export")
-        self.assertEqual(rows[-1]["status"], "off")
+        self.assertEqual(rows[-2]["name"], "job NOOP export")
+        self.assertEqual(rows[-2]["status"], "off")
         live = [dict(r, status="live") for r in rows if r["kind"] != "job"]
-        self.assertFalse(doctor.strict_failed(live + [rows[-1]]))
+        self.assertFalse(doctor.strict_failed(live + [rows[-2]]))
 
 
 if __name__ == "__main__":
