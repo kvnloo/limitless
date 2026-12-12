@@ -23,8 +23,10 @@ def tracked():
     return [ROOT / p for p in out if p != "tests/test_public_hygiene.py"]
 
 
-# Build/deploy config by exact file name; only the public recipe seed has a path-specific exception.
-CONFIG_JSON = {"package.json", "vercel.json", "app.json", "tsconfig.json"}   # app.json: Expo app config
+# Build/deploy config and health-package manifests by exact file name; only the public recipe seed has a
+# path-specific exception. Any other .json outside fixtures counts as data.
+CONFIG_JSON = {"package.json", "vercel.json", "app.json", "tsconfig.json",   # app.json: Expo app config
+               "plugin.json", "health.json", "recipe.json"}
 PUBLIC_RECIPE_SEED = Path("limitless/meal_recipes.json")
 
 
@@ -49,7 +51,8 @@ class PublicHygiene(unittest.TestCase):
         self.assertEqual(hits, [], "\n".join(hits))
 
     def test_build_config_json_is_not_data(self):
-        for rel in ("site/package.json", "site/vercel.json", "package.json", "apps/form/app.json", "apps/form/tsconfig.json"):
+        for rel in ("site/package.json", "site/vercel.json", "package.json", "apps/form/app.json", "apps/form/tsconfig.json",
+                    "examples/health/sleep-regularity/health.json", "examples/health/sleep-regularity/recipe.json"):
             self.assertFalse(is_data_file(Path(rel)), rel)
 
     def test_other_json_outside_fixtures_is_data(self):

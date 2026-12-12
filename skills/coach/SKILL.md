@@ -44,6 +44,7 @@ Every coaching turn runs these four steps in order, and stops wherever the perso
 | What were this week's Feynman prompts? Any open gaps? | limitless_feynman |
 | Does a short memory palace walk fit now? (trough only) | limitless_palace |
 | What ideas did I record this week? | limitless_ideas |
+| Run my sleep-regularity package | limitless_health_run |
 | Did my pushes stay within the limit this week? | limitless_delivery |
 | Show me today's wake brief (it did not reach my phone) | limitless_missed_brief |
 | Did my inputs stay fresh most days this month? | limitless_uptime |
@@ -88,6 +89,8 @@ Each result is `{value, modality, age_h, evidence_tier}`, often with a `label`.
   indirect (a fresh proxy), stale (old or of unknown age), none (no value).
 - A null value with a `reason` is unknown. Unknown is never zero and never a no: say "unknown" and
   quote the reason. Never fill a gap with a guess.
+- limitless_health_run answers with a `status` instead: completed (say its caveat and truth words too),
+  unavailable or disabled (quote the reason, and say nothing about how the person slept).
 
 ## Habits
 

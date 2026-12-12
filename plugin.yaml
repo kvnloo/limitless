@@ -36,6 +36,7 @@ provides_tools:
   - limitless_feed_reflex
   - limitless_app_candidates
   - limitless_ideas
+  - limitless_health_run
   - limitless_delivery
   - limitless_missed_brief
   - limitless_uptime
@@ -66,3 +67,5 @@ provides_hooks:
   - kanban_task_completed
   - kanban_task_blocked
   - gateway_platform_event
+capabilities:
+  - conversation.cards

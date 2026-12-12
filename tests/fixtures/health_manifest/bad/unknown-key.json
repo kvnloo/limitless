@@ -1,0 +1,18 @@
+{
+  "id": "sleep-regularity",
+  "version": "0.1.0",
+  "publisher": "kvnloo",
+  "kind": "recipe",
+  "recipe": "recipe.json",
+  "description": "Whether bedtimes and wake times held steady over the last week, in words.",
+  "categories": ["sleep"],
+  "history_days": 7,
+  "background": false,
+  "sharing": "friends",
+  "window_min": 60,
+  "tier_max": "T0",
+  "outputs": ["card.v0"],
+  "claim_class": "association",
+  "outcome": "sleep timing regularity over seven nights",
+  "not_for": ["medical decisions", "sleep disorder screening"]
+}
