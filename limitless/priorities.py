@@ -38,7 +38,7 @@ GOALS = {
     'body-composition': ('nutrition', 'movement'),
     'focus-learning': ('learning-flow', 'recovery'),
 }
-EVIDENCE = ('measured', 'derived', 'proxy', 'self_report')
+EVIDENCE = ('measured', 'imported', 'derived', 'proxy', 'self_report')
 WEEK = 7
 MIN_RECENT = 4
 MIN_BASELINE = 10
@@ -170,9 +170,14 @@ def snapshot(reader, now, today, env=None, home=None, tz=None, screen_rows=()):
     gaps = [g for g in sleep.screen_gaps(screen_rows) if g[1] <= now]
     sleep_v, sleep_target, timed = _sleep(reader, today, cfg, gaps, tz, env, home)
     rows = [r for r in reader._jsonl('priority-outcomes.jsonl') if not sleep_coverage.is_demo(r, cfg)]
+    # The Health Connect `nutrition` category, imported: produce grams stay T0 here; only the verdict leaves.
+    rows += [{'day': r['day'], 'metric': 'produce_g', 'value': r['produce_g'], 'evidence_tier': 'imported'}
+             for r in reader.nutrition_rows(env, home, today)]
     observations = _observations(rows, today)
     verdicts = [sleep_v] + [_outcome(layer, observations, today, profile) for layer in ordered[1:]]
     by_id = {v['id']: v for v in verdicts}
+    if by_id['nutrition']['evidence_tier'] == 'imported':
+        by_id['nutrition']['modality'] = 'imported'
     rr = reader.ride_rows(today, env, home)
     if rr:
         summary = rides.week(rr, today)
