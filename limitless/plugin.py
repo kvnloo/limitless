@@ -114,7 +114,16 @@ def _anki(args, now):
 
 
 def _sleep(args, now):
-    return tools.sleep(_reader(), now, date.fromtimestamp(now), raw=card.raw_in_prompt(os.environ))
+    reader = _reader()
+    out = tools.sleep(reader, now, date.fromtimestamp(now), raw=card.raw_in_prompt(os.environ))
+    cfg = config()
+    if "mova_sleep_summary_file" in cfg:
+        from . import mova_sleep
+        timing = mova_sleep.summary(reader.path, cfg, now)
+        if out["value"] is None:
+            return timing
+        out["value"]["mova_regularity"] = tools.labeled(timing)
+    return out
 
 
 def _sleep_coverage(args, now):
@@ -613,7 +622,7 @@ about the same, shorter or longer. Counts and the label only; per-night minutes 
 measured only when the wearable covers the newest night, else proxy; a night with neither is unknown, never \
 zero. regularity says how regular sleep times have been over two weeks, the source named: sleep times steady, \
 vary a lot, drifting later or drifting earlier, or unknown with too few nights; never a clock time. A quiet \
-phone is not a sleep measure. No target, no advice. Read-only; nothing is sent."), _sleep, "😴"),
+phone is not a sleep measure. Optional MOVA timing is imported separately. No target, no advice. Read-only; nothing is sent."), _sleep, "😴"),
     "limitless_sleep_coverage": (_schema(
         "limitless_sleep_coverage",
         "On how many of the last four weeks of nights (config sleep_coverage_days) the wearable recorded sleep \

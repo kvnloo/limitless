@@ -183,6 +183,25 @@ Privacy tiers: T0 = raw values never enter a prompt; T1 = coarse labels made at 
 
 Roadmap: event-triggered jobs for the wake brief, the post-nap message and the bedtime question, offered as Hermes [Schedule cards](https://github.com/NousResearch/hermes-agent/pull/158289) and gated by decision windows. Then a weekly review and N-of-1 experiments. Data comes from adapters for [NOOP](https://github.com/kvnloo/noop) (WHOOP/Oura), Health Connect, smart-scale fusion, a REHIT bike app, ActivityWatch and Anki.
 
+## Optional MOVA sleep timing
+
+Set `mova_sleep_summary_file` in `config.json` to a private JSON file (absolute or relative to state).
+To refresh it locally in Bash, set `dest` to that absolute path in a private directory:
+
+```bash
+( set -euo pipefail; umask 077
+  tmp=$(mktemp "${dest}.XXXXXX"); trap 'rm -f "$tmp"' EXIT
+  mova-local-access query sleep_summary --days 15 |
+    jq -ce '{sessions: [.sessions[] | {startTs, endTs}]}' > "$tmp"
+  mv "$tmp" "$dest" )
+```
+
+Only `limitless_sleep` reads this snapshot. It reports MOVA timing regularity in words and age from
+sourced session ends, not file time. With existing sleep data, see `value.mova_regularity` for the
+separate imported result. It uses the longest detected interval per local night over two weeks,
+not minutes asleep or manual corrections. No raw MOVA fields enter the reply, even in raw mode.
+Remove the setting to stop reading; delete the private snapshot when no longer needed.
+
 ## Tests
 ```bash
 python3 -I -m unittest discover -s tests
