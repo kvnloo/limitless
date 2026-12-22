@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Callable, Mapping, Optional
 
 from .envelope import missing
+from .state_reader import parse_ts
 
 QUEUE_FILE = "night-queue.json"
 QUEUED, DISPATCHED, DONE, DROPPED = "queued", "dispatched", "done", "dropped"
@@ -40,6 +41,7 @@ TITLE = "Night run: work the queue"
 ASSIGNEE = "tek"
 KEY_PREFIX = "night:"
 BIN_ENV, DB_ENV = "LIMITLESS_HERMES_BIN", "LIMITLESS_KANBAN_DB"
+REUSE_S = 3 * 3600                     # Sleep toggled off and on again: same night, same card
 CREATE_TIMEOUT_S = 20                  # under the webhook route script's thirty-second limit
 FALLBACK = "The queue is empty: take limitless_priorities' first unmet outcome."
 RULES = (
@@ -233,6 +235,13 @@ def dispatch(state_dir, start: float, now: float, env: Optional[Mapping[str, str
     k = key(start)
     if (data.get("night") or {}).get("key") == k:
         return "night run: already created for this Sleep activation"
+    night = data.get("night") or {}
+    made = parse_ts(night.get("at"))
+    if (night.get("card") and made is not None and 0 <= now - made < REUSE_S
+            and not any(i.get("status", QUEUED) == QUEUED for i in data.get("items", []))):
+        if write:   # alias this activation to the card; "at" stays, so the window never slides
+            save(state_dir, dict(data, night=dict(night, key=k, card_key=night.get("card_key") or night.get("key"))))
+        return f"night run: reusing card {night['card']} (made under {REUSE_S // 3600} h ago, nothing new queued)"
     items = active(data)
     cmd = command(env, start, items)
     if not write:
@@ -285,4 +294,9 @@ def night_counts(state_dir, now: float, env: Optional[Mapping[str, str]] = None,
     start = sleepmode.last_start(got)
     if start is None or not 0 <= now - start <= max_age_h * 3600:
         return None
-    return child_counts(db_path(env, home), key(start), start)
+    k = key(start)
+    night = load(state_dir).get("night") or {}
+    if night.get("key") == k and night.get("card_key"):     # a reused card: count from its own activation
+        k = night["card_key"]
+        start = parse_ts(k[len(KEY_PREFIX):]) or start
+    return child_counts(db_path(env, home), k, start)

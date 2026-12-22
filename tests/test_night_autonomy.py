@@ -314,6 +314,27 @@ class Dispatch(Base):
         self.assertEqual(len(run.calls), 2)
         self.assertIn(night_queue.FALLBACK, run.calls[0][0][run.calls[0][0].index("--body") + 1])
 
+    def test_a_quick_off_and_on_reuses_the_card(self):
+        run = FakeKanban()
+        for payload, at in ((ON, NOW), (OFF, NOW + 70), (ON, NOW + 2040)):
+            out = sleep_ingest.ingest(self.st, payload, at, write=True, env=self.env, run=run)
+        self.assertEqual(len(run.calls), 1)
+        self.assertTrue(any("reusing card" in line for line in out))
+        night = night_queue.load(self.st)["night"]
+        self.assertEqual(night["key"], night_queue.key(NOW + 2040))
+        self.assertEqual(night["card_key"], night_queue.key(NOW))   # the wake brief counts the first card
+        with mock.patch.object(night_queue, "child_counts", return_value={}) as counts:
+            night_queue.night_counts(self.st, NOW + 3000, self.env)
+        self.assertEqual(counts.call_args[0][1:], (night_queue.key(NOW), NOW))
+
+    def test_newly_queued_work_still_gets_its_own_card(self):
+        run = FakeKanban()
+        sleep_ingest.ingest(self.st, ON, NOW, write=True, env=self.env, run=run)
+        sleep_ingest.ingest(self.st, OFF, NOW + 70, write=True, env=self.env, run=run)
+        night_queue.add(self.st, "one more thing", NOW + 100)
+        sleep_ingest.ingest(self.st, ON, NOW + 2040, write=True, env=self.env, run=run)
+        self.assertEqual(len(run.calls), 2)
+
     def test_failed_create_is_retried_under_the_same_key(self):
         def broken(cmd, **kw):
             return subprocess.CompletedProcess(cmd, 1, "", "boom")
