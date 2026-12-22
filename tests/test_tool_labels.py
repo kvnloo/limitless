@@ -49,6 +49,14 @@ class WithLabel(unittest.TestCase):
 
 
 class ToolsLabeled(unittest.TestCase):
+    def test_freshness_uses_elapsed_time_before_rounding_for_display(self):
+        for modality, tier in (("imported", "direct"), ("proxy", "indirect")):
+            for seconds, expected, word in ((-1, tier, "fresh"), (0, tier, "fresh"), (1, "stale", "stale")):
+                with self.subTest(modality=modality, seconds=seconds):
+                    out = tools.labeled(e.envelope(1, modality, e.STALE_H + seconds / 3600))
+                    self.assertEqual(out["age_h"], e.STALE_H)  # same rounded age, different evidence
+                    self.assertEqual((out["evidence_tier"], out["label"]["label"]), (expected, word))
+
     def test_age_label_from_the_envelope(self):
         self.assertEqual(tools.labeled(e.envelope(1, "measured", 3.7))["label"], T1)
         self.assertEqual(tools.labeled(e.envelope(1, "proxy", 51.3))["label"]["label"], "stale")

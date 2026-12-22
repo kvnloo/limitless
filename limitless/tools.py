@@ -88,6 +88,9 @@ def labeled(env: dict) -> dict:
     """env with the T1 age label (fresh | stale | missing | unknown) next to its value, where allowed."""
     if not isinstance(env, dict):
         return env
+    # The tier uses elapsed time; the displayed age can round back to the freshness cutoff.
+    if env.get("evidence_tier") == "stale" and env.get("age_h") is not None:
+        return with_label(env, _labeler.t1("stale", env.get("modality")))
     return with_label(env, _labeler.label("age_h", env.get("age_h"), env.get("modality")))
 
 
