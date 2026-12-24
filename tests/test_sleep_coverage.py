@@ -150,11 +150,11 @@ class Audit(unittest.TestCase):
                                               "wearable goal not met")
 
     def test_a_non_utc_zone_reads_the_proxy_on_its_own_evening(self):
-        gaps = [gap(a, start_h=20, tz=WEST) for a in range(1, 29)]    # 20:00 at UTC-6 is 02:00 UTC next day
+        gaps = [gap(a, start_h=24, tz=WEST) for a in range(1, 29)]    # midnight at UTC-6 is 06:00 UTC
         here = sc.audit(sleep.nights([], gaps, TODAY, 28, WEST))
         self.assertEqual(counts(here), (0, 28, 0))
         utc = sc.audit(sleep.nights([], gaps, TODAY, 28, UTC))
-        self.assertEqual(utc["unknown_nights"], 28)                   # early-morning UTC starts are no night's
+        self.assertEqual(utc["unknown_nights"], 28)                   # 06:00 UTC starts are no night's
         self.assertEqual(utc["label"]["label"], "unknown")
 
     def test_bad_nights_are_ignored(self):

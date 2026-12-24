@@ -7,7 +7,7 @@ sleep readers the plugin already has; it adds no store and no data source.
 ## Inputs
 
 - **The same two sources as `limitless_sleep`**: the wearable's nightly summary (`StateReader.sleep_rows`, config
-  `sleep_file`) and the phone proxy, the longest quiet gap starting in the evening half of a date
+  `sleep_file`) and the phone proxy, the longest quiet gap starting between a date's noon and 06:00 the next morning
   (`sleep.screen_gaps` over `jobs_runner.person_rows`). One `sleep.nights` call over the `RECENT_NIGHTS` +
   `BASELINE_NIGHTS` nights before today gives one `{night, wearable, proxy}` row per night.
 - **One value per night**: the wearable's when it has the night, else the phone proxy's (a proxy night), else the

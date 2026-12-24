@@ -166,12 +166,12 @@ class Tool(unittest.TestCase):
 
     def test_a_non_utc_zone_reads_its_own_evenings(self):
         write(self.st / "sleep.jsonl", [])
-        write(self.st / "screen-events.jsonl", unlocks(range(1, 29), WEST, start_h=20))
+        write(self.st / "screen-events.jsonl", unlocks(range(1, 29), WEST, start_h=24, hours=5))
         west = self.call(raw=True, tz=WEST)["value"]
         self.assertEqual(west["proxy_only_nights"], 28)
         utc = tools.sleep_coverage(self.reader, now(WEST), raw=True, env={"LIMITLESS_CONFIG": str(self.cfg)},
                                    home=self.home, tz=UTC)
-        self.assertIsNone(utc["value"])               # 20:00 at UTC-6 is early morning in UTC: no night's
+        self.assertIsNone(utc["value"])               # midnight at UTC-6 is 06:00 in UTC: no night's
         self.assertEqual(utc["reason"], sc.NO_NIGHTS_REASON)
 
     def test_nothing_is_written(self):

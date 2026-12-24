@@ -10,7 +10,8 @@ A night is named by the evening it began (local date). The nights are the ``days
 ``wearable_rows`` are StateReader.sleep_rows(): ``{"night", "asleep_s", "source"}``; when two sources describe
 one night, the first row wins. ``proxy_gaps`` are ``(from_s, to_s)`` quiet spans between the person's own
 phone actions (screen_gaps over jobs_runner.person_rows, the rows the screen wakes use: wake_proxy.person_times).
-A night's proxy is the longest gap that starts in the evening half (noon on, local time) of its date; a gap of
+A night's proxy is the longest gap that starts between local noon of its date and LATE_BEDTIME_BEFORE_H the next
+morning (a bedtime after midnight is that evening's night, when the gap ends by LATE_BEDTIME_ENDS_BY_H); a gap of
 MAX_GAP_S or more is missing data (a dead or unsynced phone), not sleep. The proxy is a quiet phone, not a
 sleep measure: it is reported beside the wearable, never in its place. A night with neither is unknown
 (None), never zero.
@@ -35,6 +36,8 @@ from . import regularity, wake_proxy
 DAYS = 7
 REGULARITY_DAYS = 14         # regularity reads the last two weeks of nights (timed_nights)
 EVENING_FROM_H = 12          # a gap that starts at or after local noon belongs to that date's night
+LATE_BEDTIME_BEFORE_H = 6    # one that starts after midnight and before this belongs to the date before...
+LATE_BEDTIME_ENDS_BY_H = 18  # ...if it ends by this hour that day; a longer one is an early riser's quiet day
 MAX_GAP_S = 24 * 3600        # a quiet span this long is missing data, not a night
 ABOUT_SAME_S = 30 * 60       # proxy and wearable within this (median over nights with both) say the same
 MOST_SHARE = 0.8             # the scorecard criterion: wearable sleep on at least this share of nights
@@ -68,12 +71,16 @@ def _gap(g) -> Optional[tuple]:
     return a, b
 
 
-def _evening_night(start: float, tz: Optional[tzinfo]) -> Optional[str]:
+def _evening_night(start: float, end: float, tz: Optional[tzinfo]) -> Optional[str]:
     try:
-        dt = datetime.fromtimestamp(start, tz)
+        dt, woke = datetime.fromtimestamp(start, tz), datetime.fromtimestamp(end, tz)
     except (OverflowError, OSError, ValueError):
         return None
-    return dt.date().isoformat() if dt.hour >= EVENING_FROM_H else None
+    if dt.hour >= EVENING_FROM_H:
+        return dt.date().isoformat()
+    late = (dt.hour < LATE_BEDTIME_BEFORE_H and woke.date() == dt.date()
+            and woke.hour < LATE_BEDTIME_ENDS_BY_H)
+    return (dt.date() - timedelta(days=1)).isoformat() if late else None
 
 
 def _names(today, days) -> list:
@@ -95,11 +102,11 @@ def _wear_rows(wearable_rows, wanted) -> dict:
 
 
 def _proxy_spans(proxy_gaps, wanted, tz) -> dict:
-    """night -> its proxy: the longest valid gap that starts in the evening half of its date."""
+    """night -> its proxy: the longest valid gap that starts in its date's evening or, after midnight, early the next morning."""
     proxy = {}
     for g in proxy_gaps if isinstance(proxy_gaps, (list, tuple)) else ():
         g = _gap(g)
-        n = _evening_night(g[0], tz) if g is not None else None
+        n = _evening_night(g[0], g[1], tz) if g is not None else None
         if n in wanted and (n not in proxy or g[1] - g[0] > proxy[n][1] - proxy[n][0]):
             proxy[n] = g
     return proxy
