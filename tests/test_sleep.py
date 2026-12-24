@@ -1,7 +1,7 @@
 """sleep.nights and sleep.label: the wearable and the phone proxy side by side, per night, in T1 words.
 
 Synthetic rows only, UTC as the local zone. A night is the evening it began; the proxy is the longest
-screen-off gap that starts in the evening half (noon on) of that day. A night with neither is unknown, never zero.
+screen-off gap that starts between noon of that day and 06:00 the next morning. A night with neither is unknown, never zero.
 """
 import hermetic_env  # noqa: F401  (first import: isolates HOME, see tests/hermetic_env.py)
 import re
@@ -68,8 +68,21 @@ class Nights(unittest.TestCase):
         self.assertEqual(by[night(2).isoformat()], {"night": night(2).isoformat(), "wearable": None,
                                                     "proxy": 6 * H})
 
+    def test_a_bedtime_after_midnight_belongs_to_the_evening_before(self):
+        g = gap(3, 25.9, 8)        # 01:54 on the date after night(3)
+        ns = sleep.nights([], [gap(3, 19, 1.5), g], TODAY, tz=UTC)
+        by = {n["night"]: n["proxy"] for n in ns}
+        self.assertEqual(by[night(3).isoformat()], 8 * H)
+        self.assertIsNone(by[night(2).isoformat()])
+        timed = {n["night"]: n["proxy"] for n in sleep.timed_nights([], [g], TODAY, tz=UTC)}
+        self.assertEqual(timed[night(3).isoformat()], g)
+
+    def test_an_early_risers_quiet_day_is_not_the_night_before(self):
+        ns = sleep.nights([], [gap(3, 23, 6), gap(3, 29, 18)], TODAY, tz=UTC)    # up at 05:00, away until 23:00
+        self.assertEqual({n["night"]: n["proxy"] for n in ns}[night(3).isoformat()], 6 * H)
+
     def test_a_gap_that_starts_in_the_morning_half_is_not_a_night(self):
-        ns = sleep.nights([], [gap(2, 1, 7), gap(2, 11.9, 5), gap(3, 12, 4)], TODAY, tz=UTC)
+        ns = sleep.nights([], [gap(2, 6, 7), gap(2, 11.9, 5), gap(3, 12, 4)], TODAY, tz=UTC)
         by = {n["night"]: n["proxy"] for n in ns}
         self.assertIsNone(by[night(2).isoformat()])
         self.assertEqual(by[night(3).isoformat()], 4 * H)

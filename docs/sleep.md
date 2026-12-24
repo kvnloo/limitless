@@ -15,7 +15,8 @@ both side by side, each with its modality and age, and never passes the proxy of
   and `end`) from a NOOP database copy, wearable sessions only ([noop-export.md](noop-export.md)).
 - **Phone proxy**: the same rows the screen wakes use (`screen-events.jsonl` and the optional ActivityWatch
   DB, through `jobs_runner.person_rows` and `wake_proxy.person_times`). A night's proxy is the longest quiet
-  gap that starts in the evening half (noon on, local time) of its date; a gap of a day or more is a hole in
+  gap that starts between local noon of its date and 06:00 the next morning (a bedtime after midnight is that
+  evening's night, as in noop-export, when the gap ends before 18:00 that day); a gap of a day or more is a hole in
   the data, not a night. `bin/limitless-screen-collect --write` fills `screen-events.jsonl` with the phone's
   unlocks over read-only adb ([screen-collect.md](screen-collect.md)).
 - **Nights**: the seven nights before today. A night with neither source is unknown, never zero.

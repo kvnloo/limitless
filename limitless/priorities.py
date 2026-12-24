@@ -5,10 +5,10 @@ import math
 import os
 import re
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from statistics import median
 
-from . import body, regularity, rides, sleep, sleep_coverage
+from . import body, regularity, rides, sleep, sleep_coverage, wake_proxy
 from .state_reader import config, parse_ts, valid_sleep_rows
 
 
@@ -78,11 +78,22 @@ def _unknown(layer, tier='none'):
     return _verdict(layer, 'unknown', tier, f'measure first: not enough comparable data for {layer.measure}')
 
 
-def _sleep(reader, today, cfg, gaps, tz, env, home):
+def _settled(nights, now, today, tz):
+    """``nights`` with last night's phone estimate withheld while that night may not be over: the gap still open
+    is not in the data yet, so only an evening break shows."""
+    out = list(nights)
+    if (out and out[-1]['proxy'] is not None and out[-1]['proxy'] < wake_proxy.SHORT_NIGHT_MIN_S
+            and datetime.fromtimestamp(now, tz).date() == today
+            and datetime.fromtimestamp(now, tz).hour < sleep.LATE_BEDTIME_ENDS_BY_H):
+        out[-1] = dict(out[-1], proxy=None)
+    return out
+
+
+def _sleep(reader, now, today, cfg, gaps, tz, env, home):
     layer = ICEBERG[0]
     real, _ = sleep_coverage.split_demo(reader.sleep_file_rows(env, home), cfg)
     wear = valid_sleep_rows(real, today)
-    duration = sleep.nights(wear, gaps, today, WEEK + BASELINE_DAYS, tz)
+    duration = _settled(sleep.nights(wear, gaps, today, WEEK + BASELINE_DAYS, tz), now, today, tz)
     timed = sleep.timed_nights(wear, gaps, today, tz=tz)
     timing = regularity.regularity(timed, regularity.min_nights(cfg), tz)
     for source, tier in (('wearable', 'measured'), ('proxy', 'proxy')):
@@ -168,7 +179,7 @@ def snapshot(reader, now, today, env=None, home=None, tz=None, screen_rows=()):
     middle = sorted(ICEBERG[1:-1], key=lambda layer: (-weights[layer.id], base[layer.id]))
     ordered = [ICEBERG[0], *middle, ICEBERG[-1]]
     gaps = [g for g in sleep.screen_gaps(screen_rows) if g[1] <= now]
-    sleep_v, sleep_target, timed = _sleep(reader, today, cfg, gaps, tz, env, home)
+    sleep_v, sleep_target, timed = _sleep(reader, now, today, cfg, gaps, tz, env, home)
     rows = [r for r in reader._jsonl('priority-outcomes.jsonl') if not sleep_coverage.is_demo(r, cfg)]
     observations = _observations(rows, today)
     verdicts = [sleep_v] + [_outcome(layer, observations, today, profile) for layer in ordered[1:]]

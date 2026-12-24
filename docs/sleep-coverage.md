@@ -16,7 +16,7 @@ counts kept in the dict, one digit-free label, a read-only tool and CLI, and a d
   `source`), the same rows `limitless_sleep` reads.
 - The phone estimate: the quiet spans between the person's own phone actions (screen events and the
   ActivityWatch DB's unlocks, `sleep.screen_gaps`), the same proxy `limitless_sleep` shows beside the wearable.
-  A night's estimate is the longest quiet span that starts in the evening half of its date.
+  A night's estimate is the longest quiet span that starts between its date's noon and 06:00 the next morning.
 
 A night is named by the evening it began, in this machine's zone (the tool and the CLI) or the zone the caller
 passes.

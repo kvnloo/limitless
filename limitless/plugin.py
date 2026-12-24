@@ -607,7 +607,7 @@ Read-only: the collection is never written; nothing is sent."), _anki, "🗂️"
     "limitless_sleep": (_schema(
         "limitless_sleep",
         "Sleep over the last seven nights from two sources kept apart: the wearable's nightly summary (config \
-sleep_file) and a phone proxy (the longest screen-off gap that starts in the evening half of the day), each \
+sleep_file) and a phone proxy (the longest screen-off gap that starts from noon to early next morning), each \
 with its modality and age. Plain words: wearable on most, some or no nights, and whether the phone proxy says \
 about the same, shorter or longer. Counts and the label only; per-night minutes need the person's raw opt-in. \
 measured only when the wearable covers the newest night, else proxy; a night with neither is unknown, never \
