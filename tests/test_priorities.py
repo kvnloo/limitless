@@ -56,6 +56,21 @@ class Iceberg(unittest.TestCase):
         self.assertIn('short most recorded nights', out['line'])
         self.assertFalse(any(ch.isdigit() for ch in json.dumps(out)))
 
+    def test_an_unfinished_night_is_not_a_short_night(self):
+        def phone(ago, start_h, hours):
+            day = datetime.combine(TODAY - timedelta(days=ago), datetime.min.time(), timezone.utc)
+            s = day.timestamp() + start_h * 3600
+            return [{'ts': int(t * 1000), 'type': 'KEYGUARD_HIDDEN'} for t in (s, s + hours * 3600)]
+
+        # three finished nights (two short), and last evening's break with the night still open at 02:00
+        rows = [r for a, h in ((4, 4), (3, 6), (2, 8)) for r in phone(a, 23, h)] + phone(1, 20, 1.5)
+        at_two = datetime.combine(TODAY, datetime.min.time(), timezone.utc).timestamp() + 2 * 3600
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp)
+            write_rows(p / 'screen-events.jsonl', rows)
+            out = tools.priorities(StateReader(p), at_two, TODAY, {}, p, timezone.utc)['value']
+        self.assertEqual(out['bottleneck']['status'], 'unknown')
+
     def test_personal_sleep_baseline_can_raise_but_not_lower_the_floor(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = pathlib.Path(tmp)
