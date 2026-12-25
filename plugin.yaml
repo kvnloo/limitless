@@ -11,6 +11,7 @@ provides_tools:
   - limitless_skill_tree
   - limitless_scorecard
   - limitless_capture
+  - limitless_meal_draft
   - limitless_catchup
   - limitless_body
   - limitless_overnight
@@ -26,6 +27,9 @@ provides_tools:
   - limitless_presleep_hr
   - limitless_breathing
   - limitless_quiet
+  - limitless_autonomy
+  - limitless_night_queue
+  - limitless_meal
   - limitless_blocks
   - limitless_flow_metrics
   - limitless_flow_ledger
@@ -38,6 +42,7 @@ provides_tools:
   - limitless_uptime
   - limitless_phase
   - limitless_explain_back
+  - limitless_feynman
   - limitless_propose
   - limitless_priorities
   - limitless_palace
@@ -45,10 +50,22 @@ provides_tools:
   - limitless_card_view
   - limitless_focus_safe
   - limitless_result_tier
+  - limitless_now
+  - limitless_predict
+  - limitless_predict_feedback
 provides_hooks:
   - pre_llm_call
+  - pre_gateway_dispatch
   - post_gateway_admission
   - pre_tool_call
   - transform_tool_result
+  - post_llm_call
+  - on_session_open
+  - on_session_end
+  - post_approval_response
+  - on_session_prompt_settled
+  - kanban_task_completed
+  - kanban_task_blocked
+  - gateway_platform_event
 capabilities:
   - conversation.cards

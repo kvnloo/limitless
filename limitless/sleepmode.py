@@ -30,6 +30,7 @@ ENV_KEY = "LIMITLESS_SLEEPMODE"   # bin/kevin-push's override of the file
 FILE, POLL_FILE = "sleepmode.jsonl", "sleepmode-poll.json"
 NIGHT_H = 16.0                    # the longest one night keeps Sleep mode on; on longer than this is left on
 POLL_FRESH_S = 600                # kevin-push's asleep(): an older (or not ok) poll is awake, nothing is held
+PUSH = "push"                     # "source" of a row the phone pushed (bin/limitless-sleep-ingest), not polled
 
 
 def path(state_dir, env: Optional[Mapping[str, str]] = None) -> Path:
@@ -96,8 +97,33 @@ def left_on_close(got: Optional[list], t: float) -> bool:
     return False
 
 
+def last_start(got: Optional[list]) -> Optional[float]:
+    """When the latest activation began (its first on-row), open or closed; None when no row is on."""
+    start = last = None
+    for at, r in got or ():
+        if r["on"]:
+            start = start if start is not None else at
+            last = start
+        else:
+            start = None
+    return last
+
+
+def push_fresh(p, now: float) -> bool:
+    """A pushed row (``"source": "push"``, bin/limitless-sleep-ingest) has no poll heartbeat: it counts as fresh
+    while it is the last row and at most NIGHT_H old."""
+    got = read(p)
+    if not got:
+        return False
+    at, r = got[-1]
+    return r.get("source") == PUSH and 0 <= now - at <= NIGHT_H * 3600
+
+
 def poll_fresh(p, now: float) -> bool:
-    """kevin-push's rule: the poll heartbeat next to the file says ok and is at most POLL_FRESH_S old."""
+    """kevin-push's rule: the poll heartbeat next to the file says ok and is at most POLL_FRESH_S old, or the last
+    row was pushed by the phone (push_fresh). Poller rows keep POLL_FRESH_S unchanged."""
+    if push_fresh(p, now):
+        return True
     try:
         poll = json.loads((Path(p).with_name(POLL_FILE)).read_text())
         at = parse_ts(poll.get("at")) if isinstance(poll, dict) else None

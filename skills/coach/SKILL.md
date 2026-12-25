@@ -39,7 +39,9 @@ Every coaching turn runs these four steps in order, and stops wherever the perso
 | Is my experiment running, pending or judged? | limitless_experiment |
 | How is the north-star scorecard? | limitless_scorecard |
 | Save this thought for later | limitless_capture |
+| They say what they ate (draft only; they confirm in the meal app) | limitless_meal_draft |
 | Did I get the explain-back offer today? | limitless_explain_back |
+| What were this week's Feynman prompts? Any open gaps? | limitless_feynman |
 | Does a short memory palace walk fit now? (trough only) | limitless_palace |
 | What ideas did I record this week? | limitless_ideas |
 | Run my sleep-regularity package | limitless_health_run |
@@ -62,10 +64,16 @@ Every coaching turn runs these four steps in order, and stops wherever the perso
 | Which apps are my work apps and feed apps? | limitless_app_candidates |
 | What ran in the overnight work queue? | limitless_overnight |
 | Are pushes muted right now? | limitless_quiet |
+| Is he asleep, so agents work on their own? | limitless_autonomy |
+| What should the night run work on, in what order? | limitless_night_queue |
+| What should I eat now (how lazy, how healthy)? | limitless_meal |
 | Which recurring check-ins exist and what wakes them? | limitless_schedule |
 | Show me today's card, the week or the skill tree | limitless_card_view |
 | Is the focus guard on? | limitless_focus_safe |
 | Are health tools' raw numbers kept out of the prompt? | limitless_result_tier |
+| What is my shared live NOW state across phone and Ripple? | limitless_now |
+| What next move is predicted and pre-warmed right now? | limitless_predict |
+| Record my one-tap reply or check prediction calibration | limitless_predict_feedback |
 
 Writes are few and named: `limitless_capture` appends what the person said, and `limitless_habit`
 starts a week or locks a prediction only with `confirm: true`. Every other tool only reads.

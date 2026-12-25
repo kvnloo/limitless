@@ -101,7 +101,7 @@ class Ledger(Base):
 class Tool(Base):
     def test_limitless_capture_takes_kind_explain_back(self):
         schema, fn, _ = plugin.TOOLS["limitless_capture"]
-        self.assertEqual(schema["parameters"]["properties"]["kind"]["enum"], ["explain_back"])
+        self.assertEqual(schema["parameters"]["properties"]["kind"]["enum"], ["explain_back", "feynman"])
         env = {"LIMITLESS_STATE": str(self.st)}
         import os
         old = {k: os.environ.get(k) for k in env}

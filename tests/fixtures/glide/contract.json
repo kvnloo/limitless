@@ -2,7 +2,7 @@
  "glide": {
   "repo": "https://github.com/kvnloo/glide",
   "file": "glide/attention.py",
-  "sha": "051b98ca74985194b8afde99b9dc0db81667be5e"
+  "sha": "0ca262c6687aa6843f2d3fa28c5d7cb912a31b4e"
  },
  "anchor": 1894708800.0,
  "states": {
@@ -78,13 +78,23 @@
     "last_asks": [],
     "queued": 0
    },
-   "nudged": "2030-01-15"
+   "nudged": "2030-01-15",
+   "wind_down": {
+    "started": 1894708800.0,
+    "by": "manual",
+    "ended": null
+   }
   },
   "after_take_resume": {
    "block": null,
    "queue": [],
    "resume": null,
-   "nudged": "2030-01-15"
+   "nudged": "2030-01-15",
+   "wind_down": {
+    "started": 1894708800.0,
+    "by": "manual",
+    "ended": 1894795200.0
+   }
   }
  },
  "malformed_load": {

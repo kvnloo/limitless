@@ -18,7 +18,9 @@ stands, from kevin-push's log, push-sender.json and the sender confirm and outag
 for a sender reply, the confirmation not delivered yet, the recap waiting, or recap sent / settled; missing with
 no push log; kind source, words only, the two reply stages ending with the candidates), the push interrupted row
 (kevin-push's sent.json: missing when a row from the last day is marked unknown, i.e. a push was killed before it
-was confirmed, else live with none; kind source, words only), the Sleep mode row (sleepmode.jsonl's last row as
+was confirmed, else live with none; kind source, words only), the critical capped row (kevin-push's log.jsonl:
+missing when a critical push from the last day was dropped by the daily cap, else live with none; kind source,
+words only), the Sleep mode row (sleepmode.jsonl's last row as
 kevin-push's hold reads it: off, on since some words, left on and ignored, stale when on far longer than a night,
 or unknown; kind source, words only), the glide source row (glide_provider.path_status: live with ok and
 the words, missing when not configured, the file is missing or unreadable, or Glide is older; kind source,
@@ -364,6 +366,34 @@ def push_interrupted_row(now: float, home: Optional[Path] = None) -> dict:
                 PUSH_INTERRUPTED_CUT if cut else PUSH_INTERRUPTED_NONE)
 
 
+CRITICAL_CAPPED_ROW = "critical capped"
+CRITICAL_CAPPED = "a critical push was dropped by the daily cap"
+
+
+def critical_capped_row(now: float, home: Optional[Path] = None) -> dict:
+    """Whether the daily cap dropped a critical push: kevin-push's log (its own state dir,
+    ~/.local/state/kevin-push/log.jsonl) holds a ``cls: critical`` row from the last day whose ``how`` starts
+    ``log (daily cap)``. send_gate.decide never caps a critical push, so such a row means that broke: missing with
+    CRITICAL_CAPPED, else live with ``none`` (no log, or unreadable lines, are none too). Words only. Read-only.
+    Kind ``source``: --strict does not count it."""
+    p = (Path.home() if home is None else home) / ".local/state/kevin-push/log.jsonl"
+    try:
+        lines = p.read_text().splitlines()
+    except OSError:
+        lines = []
+    capped = False
+    for line in lines:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        capped = capped or (isinstance(r, dict) and r.get("cls") == "critical"
+                            and str(r.get("how", "")).startswith("log (daily cap)")
+                            and isinstance(r.get("at"), (int, float)) and 0 <= now - r["at"] < 86400)
+    return _row(CRITICAL_CAPPED_ROW, "source", MISSING if capped else LIVE,
+                CRITICAL_CAPPED if capped else PUSH_INTERRUPTED_NONE)
+
+
 SLEEP_MODE_ROW = "Sleep mode"
 SLEEP_LEFT_ON = "left on, ignored since the owner was seen up"
 SLEEP_STALE = "stale: on far longer than a night"
@@ -403,6 +433,20 @@ def sleep_mode_row(cfg: Mapping, now: float, env: Optional[Mapping[str, str]] = 
     return _row(SLEEP_MODE_ROW, "source", LIVE, f"on since {age_words(age_h)}{tail}")
 
 
+SLEEP_SOURCE_ROW = "Sleep mode source"
+
+
+def sleep_source_row(cfg: Mapping, env: Optional[Mapping[str, str]] = None) -> dict:
+    """Who wrote the last Sleep mode row: "push" (the phone's webhook, bin/limitless-sleep-ingest), "poller"
+    (limitless-sync) or "unknown" (missing: no readable row). Words only. Kind ``source``. Read-only."""
+    from . import autonomy, sleepmode
+    env = os.environ if env is None else env
+    src = autonomy.source(sleepmode.read(sleepmode.path(state_path(cfg, env), env)))
+    if src == autonomy.UNKNOWN:
+        return _row(SLEEP_SOURCE_ROW, "source", MISSING, "unknown: no readable Sleep mode row")
+    return _row(SLEEP_SOURCE_ROW, "source", LIVE, src)
+
+
 GLIDE_SOURCE_ROW = "glide source"
 GLIDE_HINT = "set glide_attention to Glide's <profile>/glide/attention.json"
 
@@ -411,7 +455,7 @@ def glide_source_row(cfg: Mapping, now: float, env: Optional[Mapping[str, str]] 
     """Whether Glide's attention file is wired in (glide_provider.path_status over the path GlideProvider
     reads: $LIMITLESS_GLIDE_ATTENTION, else config ``glide_attention``): live with the ``ok: ...`` words (a
     focus block running, wind-down open or ended, or no wind-down yet); missing with ``not configured: <hint
-    naming the config key>``, ``file missing``, ``unreadable`` or ``older Glide (no wind-down event key)``.
+    naming the config key>``, ``file missing`` or ``unreadable``.
     Words only: never the path or a time. Kind ``source``: --strict does not count it. Read-only."""
     from . import glide_provider as gp
     env = os.environ if env is None else env
@@ -419,6 +463,21 @@ def glide_source_row(cfg: Mapping, now: float, env: Optional[Mapping[str, str]] 
     if got == gp.NOT_CONFIGURED:
         return _row(GLIDE_SOURCE_ROW, "source", MISSING, f"{got}: {GLIDE_HINT}")
     return _row(GLIDE_SOURCE_ROW, "source", LIVE if got.startswith("ok: ") else MISSING, got)
+
+
+VERDICT_ROW = "verdict"
+
+
+def verdict_row(cfg: Mapping, now: float, env: Optional[Mapping[str, str]] = None) -> dict:
+    """Whether verdict.json (limitless.verdict.v0) in the state dir reads fresh: live with ``fresh``, or
+    missing with ``no verdict yet`` (readers fail open to no hold, so this is information, never an error).
+    Words only. Kind ``source``: --strict does not count it. Read-only."""
+    from . import verdict
+    env = os.environ if env is None else env
+    got = verdict.read_verdict(state_path(cfg, env), now=now)
+    if got is None:
+        return _row(VERDICT_ROW, "source", MISSING, "no fresh verdict: readers fail open to no hold")
+    return _row(VERDICT_ROW, "source", LIVE, "fresh")
 
 
 RIDES_SOURCE_ROW = "rides source"
@@ -1178,6 +1237,8 @@ OFF_WHEN = {
                             "no breathing link set (config wind_down_breathing_link)"),
     "limitless_palace": (lambda e: "why" in (e.get("value") or {}),
                          "no memory palace link set (config palace_link)"),
+    "limitless_feynman": (lambda e: (e.get("value") or {}).get("on") is False,
+                          "the Feynman prompts are off (config feynman_topics)"),
     "limitless_outages": (lambda e: (e.get("value") or {}).get("label") == "off",
                           "the input outage notice is off (config input_outage)"),
     "limitless_result_tier": (lambda e: (e.get("value") or {}).get("tool_globs") == "no globs",
@@ -1334,21 +1395,22 @@ def report(cfg: Mapping, now: float) -> list:
     """Every row, in order: state dir, inputs, the last sync run, the uptime audit (uptime_row), north-star row
     two (delivery_row), kevin-push's sender profile (push_sender_row), the profiles that could be the sender
     (sender_candidates_row), where a push-outage recovery stands
-    (push_recovery_row), whether a push was cut off before it was confirmed (push_interrupted_row), phone Sleep
+    (push_recovery_row), whether a push was cut off before it was confirmed (push_interrupted_row), whether the
+    daily cap dropped a critical push in the last day (critical_capped_row), phone Sleep
     mode as kevin-push's hold
     reads it (sleep_mode_row), whether Glide's attention file is wired in (glide_source_row), whether the rides file is wired in
     (rides_source_row), the owner beacons when any is set (owner_beacon_row), the local labeler
     (local_labeler_row), each tool in plugin.yaml, the context
     packet (context_packet_row), the Open Wearables export (open_wearables_row), the NOOP export job
-    (noop_export_row). The NOOP MCP server's row (noop_mcp_row) comes right after the tools, then whether
+    (noop_export_row), then the verdict file's (verdict_row, last). The NOOP MCP server's row (noop_mcp_row) comes right after the tools, then whether
     Hermes' cron gate gets the plugin's window (cron_window_provider_row), then whether the host job scripts are
     in place and current (host_scripts_row), then whether the host's cron job records match this plugin's payloads
     (host_jobs_row), then the desktop's ActivityWatch
     (desktop_aw_row), then the feed reflex (feed_reflex_row), then where the app lists
     come from (apps_row), then the app-lists ask (apps_ask_row), then the apps ingest job's (apps_ingest_row),
     then the ranked ledger's (ranked_ledger_row), then the ranked ingest job's (ranked_ingest_row), then the sender
-    ingest job's (sender_ingest_row), then the FIT import's (fit_import_row), then the sender confirmation's (sender_confirm_row), then the voice MIQ's row (voice_miq_row), then the outage recap job's (outage_recap_row) just before the context
-    packet's, and the sleep coverage audit
+    ingest job's (sender_ingest_row), then the FIT import's (fit_import_row), then the sender confirmation's (sender_confirm_row), then the voice MIQ's row (voice_miq_row), then the outage recap job's (outage_recap_row), then who wrote the last Sleep mode row
+    (sleep_source_row) just before the context packet's, and the sleep coverage audit
     (sleep_coverage_row) right after the context packet's, just before the two wearable export rows that write
     the sleep file.
 
@@ -1361,7 +1423,8 @@ def report(cfg: Mapping, now: float) -> list:
     rows = [state_row(path)] + input_rows(tools.status(reader, now, cfg)) + [run_row(reader, now)]
     rows += [uptime_row(reader, now), delivery_row(reader, cfg, now), push_sender_row(cfg),
              sender_candidates_row(cfg, state_dir=reader.path),
-             push_recovery_row(reader, cfg, now), push_interrupted_row(now), sleep_mode_row(cfg, now),
+             push_recovery_row(reader, cfg, now), push_interrupted_row(now), critical_capped_row(now),
+             sleep_mode_row(cfg, now),
              glide_source_row(cfg, now),
              rides_source_row(reader, now)]
     rows += [r for r in (owner_beacon_row(cfg, now),) if r is not None] + [local_labeler_row(cfg)]
@@ -1370,9 +1433,10 @@ def report(cfg: Mapping, now: float) -> list:
     rows += [noop_mcp_row(cfg), cron_window_provider_row(cfg, now), host_scripts_row(cfg), host_jobs_row(cfg)]
     rows += [desktop_aw_row(cfg, now), feed_reflex_row(cfg, now), apps_row(cfg), apps_ask_row(cfg, now),
              apps_ingest_row(reader, cfg, now), ranked_ledger_row(cfg), ranked_ingest_row(reader, cfg, now),
-             sender_ingest_row(reader, cfg, now), fit_import_row(reader, cfg, now), sender_confirm_row(reader, cfg, now), voice_miq_row(reader, cfg, now), outage_recap_row(reader, cfg, now)]
+             sender_ingest_row(reader, cfg, now), fit_import_row(reader, cfg, now), sender_confirm_row(reader, cfg, now), voice_miq_row(reader, cfg, now), outage_recap_row(reader, cfg, now),
+             sleep_source_row(cfg)]
     rows += [context_packet_row(cfg, now), sleep_coverage_row(reader, now), open_wearables_row(reader, cfg, now),
-             noop_export_row(reader, cfg, now)]
+             noop_export_row(reader, cfg, now), verdict_row(cfg, now)]
     return [dict(r, reason=words(r["reason"])) for r in rows]
 
 

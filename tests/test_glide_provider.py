@@ -165,5 +165,65 @@ class FromConfig(unittest.TestCase):
             self.assertIsNone(gp.GlideProvider.from_config(env={}, home=Path(d), now=ANCHOR))
 
 
+class Discovery(unittest.TestCase):
+    """attention_path: explicit overrides first, then Glide's canonical order (first existing file wins)."""
+
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.home = Path(self._t.name) / "home"
+        self.hh = Path(self._t.name) / "hh"
+        self.home.mkdir()
+        self.hh.mkdir()
+
+    def put(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}")
+        return str(path)
+
+    def tek(self):
+        return self.home / ".hermes" / "profiles" / "tek" / "glide" / "attention.json"
+
+    def test_the_candidate_order_is_glides(self):
+        env = {gp.GLIDE_ENV_KEY: str(self.hh / "g.json"), "HERMES_HOME": str(self.hh)}
+        self.assertEqual(gp.canonical_candidates(env, self.home), [
+            str(self.hh / "g.json"), str(self.hh / "glide" / "attention.json"), str(self.tek()),
+            str(self.home / ".local" / "state" / "glide" / "attention.json"),
+            str(self.home / ".config" / "glide" / "attention.json")])
+        self.assertEqual(len(gp.canonical_candidates({}, self.home)), 3)
+
+    def test_explicit_env_and_config_win_even_when_missing(self):
+        self.put(self.tek())
+        self.assertEqual(gp.attention_path({gp.ENV_KEY: "x.json"}, {gp.CONFIG_KEY: "y.json"}, self.home), "x.json")
+        self.assertEqual(gp.attention_path({}, {gp.CONFIG_KEY: "y.json"}, self.home), "y.json")
+
+    def test_fallback_returns_the_first_existing_in_order(self):
+        last = self.put(self.home / ".config" / "glide" / "attention.json")
+        self.assertEqual(gp.attention_path({}, {}, self.home), last)
+        state = self.put(self.home / ".local" / "state" / "glide" / "attention.json")
+        self.assertEqual(gp.attention_path({}, {}, self.home), state)
+        tek = self.put(self.tek())
+        self.assertEqual(gp.attention_path({}, {}, self.home), tek)
+        hh = self.put(self.hh / "glide" / "attention.json")
+        self.assertEqual(gp.attention_path({"HERMES_HOME": str(self.hh)}, {}, self.home), hh)
+        direct = self.put(self.hh / "direct.json")
+        env = {"HERMES_HOME": str(self.hh), gp.GLIDE_ENV_KEY: direct}
+        self.assertEqual(gp.attention_path(env, {}, self.home), direct)
+
+    def test_a_missing_glide_env_file_is_skipped_not_returned(self):
+        tek = self.put(self.tek())
+        self.assertEqual(gp.attention_path({gp.GLIDE_ENV_KEY: str(self.hh / "nope.json")}, {}, self.home), tek)
+
+    def test_nothing_anywhere_is_none(self):
+        self.assertIsNone(gp.attention_path({}, {}, self.home))
+        self.assertIsNone(gp.attention_path({gp.ENV_KEY: ""}, {gp.CONFIG_KEY: 5}, self.home))
+
+    def test_attention_reads_the_fallback_file(self):
+        self.tek().parent.mkdir(parents=True)
+        self.tek().write_text(json.dumps({"nudged": "x"}))
+        self.assertEqual(gp.attention(env={}, home=self.home), {"nudged": "x"})
+        self.assertIsNone(gp.attention(env={}, home=Path(self._t.name) / "empty"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "Form",
+    "slug": "limitless-form",
+    "scheme": "limitless-form",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B0D10",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.kvnloo.limitless.form"
+    },
+    "android": {
+      "package": "com.kvnloo.limitless.form",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0D10",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Form films your set so it can measure your reps. Videos go only to your own Form server.",
+          "microphonePermission": "Form keeps the sound with your set video.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Form imports a set video you already filmed."
+        }
+      ],
+      "expo-video",
+      "expo-sharing",
+      "expo-secure-store"
+    ]
+  }
+}

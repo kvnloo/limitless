@@ -1,0 +1,40 @@
+# Golden clips for the Form analysis tests. The clips are NOT in the repo: fetch.py downloads them from Wikimedia
+# Commons and checks the sha1. Both are licence-clean stock demonstrations (no Kevin footage, ever).
+# Labels are hand labels from paused-frame contact sheets (every 4th / 6th frame), not model output.
+
+[clips.back_squat]
+file = "Barbell_back_squat_exercise_demonstration.webm"
+url = "https://commons.wikimedia.org/wiki/Special:FilePath/Barbell_back_squat_exercise_demonstration.webm"
+page = "https://commons.wikimedia.org/wiki/File:Barbell_back_squat_exercise_demonstration.webm"
+licence = "CC BY-SA 4.0"
+author = "Your Move (ymove.app)"
+sha1 = "3a4f9f9d49e177007ce07fbac5e6c24e1cdbb982"
+frames = 350
+fps = 25
+exercise = "back_squat"
+view = "oblique"          # three-quarter, from the lifter's front-left
+plate_px = 223            # hand-measured diameter of the near 45 cm bumper, in source pixels
+load_kg = 60
+bodyweight_kg = 75        # assumed for the power number; not the lifter's
+# hand labels: 4 complete reps, all at or below parallel
+bottom_frames = [36, 128, 216, 308]
+descent_starts = [10, 104, 194, 286]
+tolerance_frames = 8
+
+[clips.overhead_press]
+file = "Shoulder_press_-_exercise_demonstration_video.webm"
+url = "https://commons.wikimedia.org/wiki/Special:FilePath/Shoulder_press_-_exercise_demonstration_video.webm"
+page = "https://commons.wikimedia.org/wiki/File:Shoulder_press_-_exercise_demonstration_video.webm"
+licence = "CC BY 3.0"
+author = "FitnessScape"
+sha1 = "ad1eec4874906b54b44997d790d4ec0ca087b356"
+frames = 207
+fps = 30
+exercise = "overhead_press"
+view = "back"
+plate_px = 200
+load_kg = 40
+# hand labels: starts locked out; 2 lowerings, 2 complete presses (the clip ends locked out)
+bottom_frames = [69, 159]
+lockout_frames = [99, 186]
+tolerance_frames = 10

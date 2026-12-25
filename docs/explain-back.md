@@ -2,7 +2,22 @@
 
 The ask (LE05): after an agent finishes a piece of work, offer one optional thirty-second explain-back, Feynman
 style: "say in one breath what landed and why". It is answered by voice or one tap. It is a suggestion: never a
-quiz, never a streak, never a push of its own.
+quiz, never a streak.
+
+## Override: the Feynman coach pushes
+
+This offer first had "no push of its own". Kevin overrode that on 2026-12-05:
+
+> pls make sure that the limitless plugin is constantly pushing me to be like Feynman / i want to have intuitive
+> command over facts that allow me to arrive magically at conclusions
+
+The card offer below is unchanged. It is still one per wake day and still only on the card. The pushing lives in
+the Feynman coach (`docs/feynman.md`, `bin/limitless-feynman`). It sends at most four one-line prompts a wake day
+to the person's chat: a morning pretest, an explain-back after each block or capture, a re-derive of each gap
+they named, and a night replay. It uses its own send lane, so it reaches the chat even where the card hook is off
+(`tool_only`). The rules that stay: no scoring, streaks or XP, the answer is never graded, and a skipped prompt
+is unlogged and never counted against him. Gaps named in an explain-back answer (`unknowns`) join the coach's
+re-ask queue.
 
 ## The offer
 
@@ -49,8 +64,8 @@ the raw opt-in (`LIMITLESS_RAW_IN_PROMPT=1`).
 
 ## Never
 
-No scoring, streaks or XP; a skipped offer is unlogged; no push of its own and no job; no clock time; no reply
-text outside the raw opt-in.
+No scoring, streaks or XP; a skipped offer is unlogged; the card offer has no push and no job (the pushed
+prompts are the Feynman coach's, above); no clock time; no reply text outside the raw opt-in.
 
 ## Example
 

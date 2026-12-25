@@ -343,7 +343,7 @@ class Doctor(Base):
         names = [r["name"] for r in rows]
         self.assertEqual(names.index(doctor.APPS_ASK_ROW), names.index(doctor.APPS_ROW) + 1)
         self.assertEqual(names.index("job apps ingest"), names.index(doctor.APPS_ASK_ROW) + 1)
-        self.assertEqual(names[-1], "job NOOP export")
+        self.assertEqual(names[-2:], ["job NOOP export", doctor.VERDICT_ROW])
         r = rows[names.index("job apps ingest")]
         self.assertEqual(r["kind"], "job")
         live = [dict(x, status="live") for x in rows if x["kind"] != "job"]

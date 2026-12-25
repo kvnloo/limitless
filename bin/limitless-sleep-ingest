@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""limitless-sleep-ingest [--write] < payload.json: record the phone's Sleep mode push; start the night run.
+
+Reads one JSON object on stdin, ``{"on": true|false, "rule"?: "<Sleep rule id>", "source": "phone"}`` (the
+Hermes webhook route script for the phone pipes the POST body here). A change against the last row of
+sleepmode.jsonl appends one row with ``"source": "push"``; a repeat of the same state appends nothing. With
+--write it also writes sleepmode-poll.json and, on Sleep on, creates the one "Night run: work the queue" card for
+tek (night_queue.dispatch: idempotency key night:<activation start>, goal mode, HERMES_KANBAN_* and
+HERMES_DELEGATED_CHILD_CONTEXT stripped). Without --write it is a dry run: nothing is written or created.
+Sleep off creates nothing and stops nothing.
+
+stdout is exactly ``[SILENT]`` so the webhook route never starts an agent run; what happened goes to stderr.
+Exit code is always zero (a bad payload is reported and ignored). The file is $LIMITLESS_SLEEPMODE, else
+sleepmode.jsonl in the state dir ($LIMITLESS_STATE, else "state" in $LIMITLESS_CONFIG). The hermes binary is
+$LIMITLESS_HERMES_BIN, else "hermes" on PATH.
+"""
+import argparse
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from limitless import sleep_ingest  # noqa: E402
+from limitless.state_reader import state_dir  # noqa: E402
+
+SILENT = "[SILENT]"
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog="limitless-sleep-ingest", add_help=True)
+    ap.add_argument("--write", action="store_true", help="append the row and create the night card (default: dry run)")
+    args = ap.parse_args(argv[1:])
+    try:
+        lines = sleep_ingest.ingest(state_dir(), sys.stdin.read(), time.time(), write=args.write)
+    except ValueError as exc:
+        lines = [f"ignored: {exc}"]
+    except OSError as exc:
+        lines = [f"not written: {type(exc).__name__}"]
+    for ln in lines:
+        print(f"limitless-sleep-ingest: {ln}", file=sys.stderr)
+    print(SILENT)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

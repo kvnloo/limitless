@@ -7,7 +7,7 @@
 
 - Repo: https://github.com/kvnloo/glide (read-only for limitless)
 - File: `glide/attention.py`
-- Glide main head checked: `051b98ca74985194b8afde99b9dc0db81667be5e` (the file last changed in `299bc1d`)
+- Glide main head checked: `0ca262c6687aa6843f2d3fa28c5d7cb912a31b4e` (the file last changed in `5abd138`, kvnloo/glide#406)
 - Writer: `save()`, called by `start_block()`, `stop_block()`, `route()`, `wind_down()`, `take_resume()`.
   Reader default: `load()`.
 
@@ -20,11 +20,13 @@
 | `queue[]` | `title`, `body`, `cls`, `at` | `route()` while a block or guarded phase holds |
 | `resume` | `saved`, `night`, `title`, `last_asks`, `queued` (+ `session_id` when a session exists) | `wind_down()`; set to null by `take_resume()` |
 | `nudged` | night date string, `""` when never | `wind_down()` |
+| `wind_down` | `started`, `by` (`"manual"` or `"nudge"`), `ended` (null while open) | `wind_down()` opens it; `take_resume()` or `start_block()` closes it |
 
 Units: `start`, `end`, `at`, `saved` are epoch seconds (floats); `minutes` is an int; `night` and
 `nudged` are `YYYY-MM-DD`. Glide's own "block running" test is `end > now`; a block that ran out stays in
-the file until the next `route()` releases it. There is no `wind_down` key: the nudge leaves only
-`resume` and `nudged` (proposal: [glide-wind-down-event.md](glide-wind-down-event.md)).
+the file until the next `route()` releases it. The `wind_down` key is absent until the first wind-down,
+and it stays after `ended` is set ([glide-wind-down-event.md](glide-wind-down-event.md)). `started` and
+`ended` are epoch seconds.
 
 ## How it is checked
 

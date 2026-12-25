@@ -438,6 +438,10 @@ def experiment(state_dir, now: float, today: date, raw: bool = False) -> dict:
            "label": _t1(word, EXPERIMENT_MODALITY), "note": EXPERIMENT_NOTE}
     if firsts:                               # the newest prediction's habit, on the evidence ladder
         out["strength"] = _habit_strength(state_dir, firsts[-1]["week_of"])
+    from . import form_flow   # lazy: form_flow imports jobs_runner, which imports this module
+    offer = form_flow.offer_view(state_dir, today)
+    if offer is not None:                    # the Form cue offered at the last focus end, to lock on a yes
+        out["form_offer"] = offer
     return out
 
 
@@ -1270,14 +1274,38 @@ _HABIT_PRIORITIES = {
 
 def propose(reader: StateReader, now: float, today: date, bands: Optional[Mapping] = None,
             env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None,
-            *, offer_compensation: bool = False) -> dict:
+            *, offer_compensation: bool = False, meal_requested: bool = False) -> dict:
     """Build a proposal. Explicit chat calls can claim one compensation note; nothing is sent or started."""
     state, tiers = propose_state(reader, now, today, bands, env, home)
+    if meal_requested is True:
+        # The quiet resolver already evaluates the hold now (including with no quiet receipt).
+        essential = ('asleep', 'focus_block', 'window')
+        if all(tiers[k] in ('direct', 'indirect') for k in essential):
+            state = dict(state, meal_requested=True)
+            tiers['meal_requested'] = 'direct'
+
     report, ctx = _priority_snapshot(reader, now, today, env, home)
     habit = (reader.habit() or {}).get('habit')
     match = _habit_catalogue.find(habit)
     layer = _HABIT_PRIORITIES.get(match['id']) if match else None
     result = _propose.propose(state, report, layer)
+    if result['rule_id'] == 'meal-request':
+        from . import meal_pick
+
+        sleep = meal_pick.sleep_label(reader, now)
+        lazy, why = meal_pick.lazy_default(state['window'], sleep['value'])
+        ranked = meal_pick.rank(meal_pick.load(), lazy=lazy, health=meal_pick.DEFAULT_HEALTH,
+                                comfort=meal_pick.DEFAULT_COMFORT)
+        if ranked:
+            result['meal'] = 'Meal: ' + ranked[0][0]['name']
+            result['because'] += '; ' + why
+            if tiers['quiet'] not in ('direct', 'indirect'):
+                tiers['quiet'] = 'indirect'  # The current hold was inferred by the quiet resolver.
+            if why == 'short sleep label':
+                result['evidence'].append('sleep')
+                tiers['sleep'] = sleep['evidence_tier'] or 'none'
+        else:
+            result = _propose.propose(dict(state, meal_requested=False), report, layer)
     root = report['bottleneck']
     tiers['priorities'] = ('indirect' if root and root['evidence_tier'] != 'none' else 'none')
     if offer_compensation and result['rule_id'] == 'priority-hold':
@@ -1331,6 +1359,22 @@ def explain_back(reader: StateReader, now: float, raw: bool = False, env: Option
     out = envelope(value, _explain_back.MODALITY, (now - max(times)) / 3600 if times else None)
     out["label"] = {"label": _explain_back.label(offered, len(got)), "tier": _explain_back.TIER,
                     "modality": _explain_back.MODALITY}
+    return out
+
+
+def feynman(reader: StateReader, now: float, raw: bool = False, env: Optional[Mapping[str, str]] = None,
+            home: Optional[Path] = None) -> dict:
+    """limitless_feynman: this week's Feynman wake prompts and the open gaps (feynman.week), plus today's pushed
+    coach prompts in words (feynman_coach.today), read-only. A gap's words and a relearn prompt are T0: only with
+    ``raw``. Nothing is written or sent."""
+    from . import feynman as _feynman, feynman_coach as _coach, jobs as _jobs, jobs_runner as _jobs_runner
+    if not reader.exists():
+        return missing("the state dir does not exist")
+    wakes = _jobs.wake_times(_jobs_runner.events(reader, env=env, home=home), now)
+    w = _feynman.week(wakes, config(env, home), reader.captures(), now, raw)
+    w["value"]["coach_today"] = _coach.today(reader.path, now)
+    out = envelope(w["value"], "self_report", (now - max(wakes)) / 3600 if wakes else None)
+    out["label"] = {"label": w["label"], "tier": "T1", "modality": "self_report"}
     return out
 
 

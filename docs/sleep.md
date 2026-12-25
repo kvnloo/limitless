@@ -16,7 +16,8 @@ both side by side, each with its modality and age, and never passes the proxy of
 - **Phone proxy**: the same rows the screen wakes use (`screen-events.jsonl` and the optional ActivityWatch
   DB, through `jobs_runner.person_rows` and `wake_proxy.person_times`). A night's proxy is the longest quiet
   gap that starts in the evening half (noon on, local time) of its date; a gap of a day or more is a hole in
-  the data, not a night.
+  the data, not a night. `bin/limitless-screen-collect --write` fills `screen-events.jsonl` with the phone's
+  unlocks over read-only adb ([screen-collect.md](screen-collect.md)).
 - **Nights**: the seven nights before today. A night with neither source is unknown, never zero.
 - **Words** (T1, no digit): `sleep: wearable on most nights | some nights | no nights` (most = at least 80% of
   the nights, the scorecard's bar), then `phone proxy says about the same | shorter | longer` (the median

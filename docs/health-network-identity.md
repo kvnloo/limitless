@@ -144,14 +144,14 @@ Label: VISION until the app tickets land.
 
 Protects against: a lost or stolen disk, a disk sent for repair, a disk read on another machine.
 
-- OW runs on the Studio with its data on `/Volumes/storage`, an external USB APFS volume with
+- OW runs on the Studio with its data on `/Volumes/<drive>`, an external USB APFS volume with
   **no encryption** today (`diskutil info`: `Encrypted: No`, `FileVault: No`). The layout of that disk does not
   change. Inside it lives one encrypted APFS sparsebundle:
 
       hdiutil create -type SPARSEBUNDLE -fs APFS -encryption AES-256 -stdinpass \
-        -size 64g -volname ow-data /Volumes/storage/open-wearables/ow-data.sparsebundle
+        -size 64g -volname ow-data /Volumes/<drive>/open-wearables/ow-data.sparsebundle
 
-  It mounts at `/Volumes/ow-data`. A sparsebundle grows on demand, so `-size` is a ceiling, not a reservation.
+  It mounts at `/Volumes/<ow-data>`. A sparsebundle grows on demand, so `-size` is a ceiling, not a reservation.
 - Inside the container: the Postgres datadir, Redis's dump and AOF (Celery messages carry raw sync payloads),
   OW's upload and temp directories (Apple Health XML exports), OW's logs, the `pg_dump` backups, and the limitless
   state directories that the exporters write (`LIMITLESS_STATE`, which hold derived plaintext views of OW).
@@ -159,7 +159,7 @@ Protects against: a lost or stolen disk, a disk sent for repair, a disk read on 
 - The passphrase is 32 random bytes, base64. It lives in the vault and in the Studio login keychain as a
   generic password (service `ow-data`, account `kvn`). The process that starts OW mounts the container with
   `security find-generic-password -s ow-data -w | hdiutil attach -stdinpass <bundle>`, and Postgres starts only
-  when `/Volumes/ow-data/PG_VERSION_MOUNTED` exists, so it can never init an empty datadir on the bare disk.
+  when `/Volumes/<ow-data>/PG_VERSION_MOUNTED` exists, so it can never init an empty datadir on the bare disk.
 - Postgres on macOS must not lie about durability through the disk image: set `wal_sync_method = fsync_writethrough`
   (an `F_FULLFSYNC` on every WAL flush).
 - What it does **not** protect: anyone who can log in to the Studio while the container is mounted (the server admin,
@@ -335,7 +335,7 @@ Label: VISION. The PRF spike moves the passkey part to RESEARCH-proven or kills 
 
 | Threat | Layer 1 only (encrypted volume) | Layers 1 + 2 (passkey) | Still exposed with both |
 |---|---|---|---|
-| **Lost or stolen disk** (`/Volumes/storage` unplugged and read elsewhere) | protected: AES-256 container, key not on the disk | protected | the disk's size and the sparsebundle's band count |
+| **Lost or stolen disk** (`/Volumes/<drive>` unplugged and read elsewhere) | protected: AES-256 container, key not on the disk | protected | the disk's size and the sparsebundle's band count |
 | **Stolen Studio, logged in** | not protected: the container is mounted | values protected; metadata readable | values under a live grant, from the keyring's memory, until it expires or the keyring restarts |
 | **Server admin, passive** (reads the database, files, backups, `pg_dump`) | not protected: mounted means readable | values protected: ciphertext and sealed DEKs only | metadata (who, when, which types, which devices); provider OAuth tokens if MASTER_KEY is read too |
 | **Server admin, active** (root; changes OW's code, reads process memory) | not protected | not protected for new writes (provider pulls and phone syncs arrive in clear over TLS and can be logged) or for any read under a live grant. Rows written before the change, with no grant alive, stay sealed | this is a self-hosted server, so this admin is the owner. Closing it needs client-side sealing before upload (out of scope, section 3.5) |
@@ -474,7 +474,7 @@ Rules:
 | kvnloo/open-wearables | **first:** PRF spike: an assertion with `prf` at Pocket ID's RP ID from the Android app on the S22 returns 32 bytes, the same for the same salt, different for another salt | [open-wearables#2](https://github.com/kvnloo/open-wearables/issues/2) |
 | kvnloo/open-wearables | Layer 2: key tables, sealed writes, `ow-keyring` grants, locked reads, deferred jobs, MCP grant header, backfill encryption (the patch plan below) | [open-wearables#3](https://github.com/kvnloo/open-wearables/issues/3) |
 | kvnloo/open-wearables | identity broker sidecar (Pocket ID + invitation codes), now writing no name or email and serving the key enrollment hand-off; deployment notes for Layer 1 and tailnet-only | [open-wearables#1](https://github.com/kvnloo/open-wearables/issues/1) |
-| Kanban t_d13b46de | Layer 1: the encrypted sparsebundle on `/Volumes/storage` before the Postgres datadir exists | poteto's OW deploy card |
+| Kanban t_d13b46de | Layer 1: the encrypted sparsebundle on `/Volumes/<drive>` before the Postgres datadir exists | poteto's OW deploy card |
 | kvnloo/noop | multiple profiles; no SQLCipher; the existing Room store becomes a bounded decode buffer; outbox and tokens under a Keystore key; enrollment, unlock and grants with the passkey; share-by-category OW sync | [noop#210](https://github.com/kvnloo/noop/issues/210) |
 | kvnloo/limitless | OW export extended to rides, body and heart rate, run under a delegated grant; per-person state dir inside the Layer 1 volume; `limitless-cloud-ask` | [limitless#172](https://github.com/kvnloo/limitless/issues/172) |
 | kvnloo/smartscale | write body composition to Health Connect and OW SDK sync per profile; no encrypted local store, outbox only | [smartscale#1](https://github.com/kvnloo/smartscale/issues/1) |

@@ -55,12 +55,12 @@ class ToolOnlyOn(unittest.TestCase):
 
 class ToolOnlyOff(unittest.TestCase):
     def test_absent_keeps_both_pre_llm_call_hooks(self):
-        self.assertEqual(len(registered({}).hooks["pre_llm_call"]), 2)
+        self.assertEqual(len(registered({}).hooks["pre_llm_call"]), 3)   # card, catch-up, autonomy line
 
     def test_false_and_off_keep_both_pre_llm_call_hooks(self):
         for v in (False, "off", "false", None, 0):
             with self.subTest(v=v):
-                self.assertEqual(len(registered({"tool_only": v}).hooks["pre_llm_call"]), 2)
+                self.assertEqual(len(registered({"tool_only": v}).hooks["pre_llm_call"]), 3)
 
     def test_off_registers_exactly_todays_set(self):
         ctx = registered({})

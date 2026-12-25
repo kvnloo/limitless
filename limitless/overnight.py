@@ -127,10 +127,32 @@ def plan_for(state_dir, now: float, env: Optional[Mapping[str, str]] = None, hom
 
 def landed_for(state_dir, now: float, env: Optional[Mapping[str, str]] = None,
                home: Optional[Path] = None) -> str:
-    """landed_line since last night's wind-down event; "" when the queue is unknown or cannot be read."""
+    """landed_line since last night's wind-down event, then the Night run card's children since Sleep mode turned
+    on (night_line); "" when both are unknown or cannot be read."""
     try:
         reader = StateReader(Path(state_dir))
         items = items_for(reader, env, home)
-        return "" if items is None else landed_line(items, since(_events(reader, env, home), now))
+        line = "" if items is None else landed_line(items, since(_events(reader, env, home), now))
     except Exception:  # noqa: BLE001 - a broken queue must not stop the wake brief
+        line = ""
+    night = night_line(state_dir, now, env, home)
+    if not night:
+        return line
+    return f"{line}; {night}" if line else PREFIX + night
+
+
+def night_words(c: dict) -> str:
+    """The Night run card's children in words: "night run: a few done, one failed, one still running"."""
+    return "night run: " + _landed_words({"done_since": c["done"], "failed_since": c["failed"],
+                                          "running": c["running"]})
+
+
+def night_line(state_dir, now: float, env: Optional[Mapping[str, str]] = None, home: Optional[Path] = None) -> str:
+    """night_words for the latest Sleep activation's Night run card (night_queue.night_counts); "" when there is
+    none or the board cannot be read. Counts only: never a card title or a name."""
+    from . import night_queue
+    try:
+        c = night_queue.night_counts(state_dir, now, env, home)
+    except Exception:  # noqa: BLE001 - a broken board must not stop the wake brief
         return ""
+    return "" if c is None else night_words(c)

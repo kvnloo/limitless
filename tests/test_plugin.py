@@ -21,9 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FIX = ROOT / "tests" / "fixtures" / "state"
 CARD = ROOT / "tests" / "fixtures" / "scorecard" / "scorecard.md"
 NOW = 1894708800.0  # fixture clock
-TOOLS = ["limitless_anki", "limitless_app_candidates", "limitless_blocks", "limitless_body", "limitless_breathing", "limitless_capture", "limitless_card_view", "limitless_catchup", "limitless_delivery", "limitless_experiment", "limitless_explain_back", "limitless_feed_reflex", "limitless_flow_ledger", "limitless_flow_metrics", "limitless_focus_safe",
-         "limitless_habit", "limitless_habit_next", "limitless_ideas", "limitless_loop", "limitless_missed_brief", "limitless_naps", "limitless_outages", "limitless_overnight",
-         "limitless_palace", "limitless_phase",          "limitless_presleep_hr", "limitless_priorities", "limitless_propose", "limitless_quiet", "limitless_result_tier", "limitless_rides", "limitless_schedule", "limitless_scorecard", "limitless_skill_tree", "limitless_sleep", "limitless_sleep_coverage", "limitless_sleep_debt", "limitless_state",
+TOOLS = ["limitless_anki", "limitless_app_candidates", "limitless_autonomy", "limitless_blocks", "limitless_body", "limitless_breathing", "limitless_capture", "limitless_card_view", "limitless_catchup", "limitless_delivery", "limitless_experiment", "limitless_explain_back", "limitless_feed_reflex", "limitless_feynman", "limitless_flow_ledger", "limitless_flow_metrics", "limitless_focus_safe",
+         "limitless_habit", "limitless_habit_next", "limitless_ideas", "limitless_loop", "limitless_meal", "limitless_meal_draft", "limitless_missed_brief", "limitless_naps", "limitless_night_queue", "limitless_now", "limitless_outages", "limitless_overnight",
+         "limitless_palace", "limitless_phase", "limitless_predict", "limitless_predict_feedback", "limitless_presleep_hr", "limitless_priorities", "limitless_propose", "limitless_quiet", "limitless_result_tier", "limitless_rides", "limitless_schedule", "limitless_scorecard", "limitless_skill_tree", "limitless_sleep", "limitless_sleep_coverage", "limitless_sleep_debt", "limitless_state",
          "limitless_status", "limitless_uptime", "limitless_window"]
 FIELDS = {"value", "modality", "age_h", "evidence_tier"}
 
@@ -268,8 +268,21 @@ class Wiring(unittest.TestCase):
     def test_the_six_tools_and_the_hook(self):
         # limitless_health_run (health_shelf) answers with the shelf's words, not the data envelope: test_health_shelf
         self.assertEqual(sorted(self.ctx.tools), sorted(TOOLS + ["limitless_health_run"]))
-        self.assertEqual(sorted(self.ctx.hooks), ["post_gateway_admission", "pre_llm_call", "pre_tool_call",
-                                                  "transform_tool_result"])
+        self.assertEqual(sorted(self.ctx.hooks), [
+            "gateway_platform_event",
+            "kanban_task_blocked",
+            "kanban_task_completed",
+            "on_session_end",
+            "on_session_open",
+            "on_session_prompt_settled",
+            "post_approval_response",
+            "post_gateway_admission",
+            "post_llm_call",
+            "pre_gateway_dispatch",
+            "pre_llm_call",
+            "pre_tool_call",
+            "transform_tool_result",
+        ])
 
     def test_every_tool_returns_an_envelope(self):
         st = Path(self.tmp.name)
@@ -321,6 +334,9 @@ class Wiring(unittest.TestCase):
                 cfg = st / "delivery-config.json"
                 cfg.write_text(json.dumps({"push_log": "push-log.jsonl"}))
                 env = {"LIMITLESS_STATE": str(st), "LIMITLESS_CONFIG": str(cfg)}
+            if name == "limitless_meal_draft":   # a drafted meal in a throwaway state dir
+                (st / "meal").mkdir()
+                args, env = {"text": "two eggs"}, {"LIMITLESS_STATE": str(st / "meal")}
             if name == "limitless_missed_brief":   # a synthetic wake two hours and a held brief one hour before NOW
                 (st / "missed").mkdir()
                 (st / "missed" / "events.jsonl").write_text(json.dumps(
@@ -392,10 +408,10 @@ class Wiring(unittest.TestCase):
         self.assertFalse(any(c.isdigit() for c in "".join(res["value"]["lines"])))
 
     def test_catchup_hook_injects_once_after_the_card(self):
-        self.assertEqual(len(self.ctx.hooks["pre_llm_call"]), 2)
+        self.assertEqual(len(self.ctx.hooks["pre_llm_call"]), 3)   # card, catch-up, autonomy line
         hook = self.ctx.hooks["pre_llm_call"][1]
         env = {"LIMITLESS_STATE": str(FIX), "LIMITLESS_OWNER_DBS": str(owner_db(Path(self.tmp.name) / "o.db"))}
-        kw = dict(session_id="s", user_message="hi", conversation_history=[], is_first_turn=True, model="m",
+        kw = dict(session_id="s", user_message="how did I sleep", conversation_history=[], is_first_turn=True, model="m",
                   platform="cli", sender_id="u")
         with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(time, "time", return_value=NOW):
             first, second = hook(**kw), hook(**kw)
@@ -406,9 +422,123 @@ class Wiring(unittest.TestCase):
         hook = self.ctx.hooks["pre_llm_call"][0]
         with mock.patch.dict(os.environ, {"LIMITLESS_STATE": str(FIX)}, clear=True), \
                 mock.patch.object(time, "time", return_value=NOW):
-            out = hook(session_id="s", user_message="hi", conversation_history=[], is_first_turn=True,
+            out = hook(session_id="s", user_message="how did I sleep", conversation_history=[], is_first_turn=True,
                        model="m", platform="cli", sender_id="u")
         self.assertIn("readiness low (imported)", out["context"])
+
+    def test_unrelated_turn_injects_zero_bytes(self):
+        """Re-enable gate: a turn that is not about sleep/energy/focus/habits gets nothing from either hook."""
+        env = {"LIMITLESS_STATE": str(FIX), "LIMITLESS_OWNER_DBS": str(owner_db(Path(self.tmp.name) / "o.db"))}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(time, "time", return_value=NOW):
+            for hook in self.ctx.hooks["pre_llm_call"]:
+                for msg in ("fix the failing CI job", "open the window", "what is the weather", "", None):
+                    out = hook(session_id="s", user_message=msg, conversation_history=[], is_first_turn=True,
+                               model="m", platform="cli", sender_id="u")
+                    self.assertIsNone(out, msg)
+
+    def _bytes(self, msg, platform="cli", extra_env=None):
+        """Total bytes both registered hooks inject for one turn (the Phase 4 byte probe)."""
+        self._n = getattr(self, "_n", 0) + 1  # a fresh owner db per probe: the catch-up fires once per session
+        env = {"LIMITLESS_STATE": str(FIX), "LIMITLESS_OWNER_DBS": str(owner_db(Path(self.tmp.name) / f"p{self._n}.db")),
+               **(extra_env or {})}
+        n = 0
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(time, "time", return_value=NOW):
+            for hook in self.ctx.hooks["pre_llm_call"]:
+                out = hook(session_id="s-" + platform, user_message=msg, conversation_history=[], is_first_turn=True,
+                           model="m", platform=platform, sender_id="u")
+                n += len(out["context"].encode()) if out else 0
+        return n
+
+    def test_long_work_prompt_with_domain_words_injects_zero_bytes(self):
+        """Replay of the tek cron leak (09:03:53, 225 B): a long skill/work prompt that says health, focus, energy,
+        stress, habits, recovery, workout and even sleep is not Kevin asking about himself."""
+        work = ('[IMPORTANT: The user has invoked the "upstream-contribution" skill, indicating they want you to '
+                "follow its instructions.]\n" + "Check the health endpoint, focus on the failing job, keep energy on "
+                "the recovery path, reduce stress on CI, good habits: run the workout fixture, time.sleep(1). " * 40)
+        self.assertGreater(len(work), 2048)
+        for platform in ("cron", "cli", "telegram", "subagent"):
+            self.assertEqual(self._bytes(work, platform), 0, platform)
+
+    def test_short_generic_work_turn_with_domain_word_injects_zero_bytes(self):
+        """A short turn is still work unless it is about the user: no first-person reference, no card."""
+        for msg in ("fix the health check", "focus on the failing test", "add a sleep between retries",
+                    "check the recovery path", "reduce stress on the db", "the energy dashboard is broken"):
+            self.assertEqual(self._bytes(msg), 0, msg)
+
+    def test_scheduled_and_delegated_turns_inject_zero_bytes(self):
+        for platform in ("cron", "subagent"):
+            self.assertEqual(self._bytes("how did I sleep", platform), 0, platform)
+
+    def _with_policy_source(self, source):
+        """A stand-in ``hermes_cli.plugin_session`` whose ``session_source()`` is the gateway launch policy's label."""
+        import types
+        pkg, mod = types.ModuleType("hermes_cli"), types.ModuleType("hermes_cli.plugin_session")
+        setattr(mod, "session_source", lambda: source)
+        setattr(pkg, "plugin_session", mod)
+        return mock.patch.dict(sys.modules, {"hermes_cli": pkg, "hermes_cli.plugin_session": mod})
+
+    def test_kanban_and_oneshot_platforms_inject_zero_bytes(self):
+        """northstar ROT_BACKGROUND = {kanban, cron, subagent, oneshot}: background turns get 0 B, even naming limitless."""
+        for platform in ("kanban", "oneshot"):
+            for msg in ("how did I sleep", "Use tool_search with the query 'limitless feynman'"):
+                self.assertEqual(self._bytes(msg, platform), 0, (platform, msg))
+
+    def test_every_machine_paced_source_injects_zero_bytes(self):
+        """cron/subagent/kanban/oneshot/tool/batch/api/api_server/webhook/curator: 0 B as platform and as session source,
+        while the same wellbeing question on an attended source still gets the card."""
+        sources = ("cron", "subagent", "kanban", "oneshot", "tool", "batch", "api", "api_server", "webhook", "curator")
+        for src in sources:
+            for msg in ("how did I sleep", "limitless status"):
+                self.assertEqual(self._bytes(msg, src), 0, ("platform", src, msg))
+                self.assertEqual(self._bytes(msg, "cli", {"HERMES_SESSION_SOURCE": src}), 0, ("source", src, msg))
+                with self._with_policy_source(src):
+                    self.assertEqual(self._bytes(msg, "cli"), 0, ("policy", src, msg))
+        self.assertGreater(self._bytes("how did I sleep", "cli", {"HERMES_SESSION_SOURCE": "gui"}), 0)
+
+    def test_kanban_session_source_injects_zero_bytes(self):
+        """A dispatched kanban worker runs with platform=cli and HERMES_SESSION_SOURCE=kanban (kanban_db_dispatch)."""
+        for msg in ("limitless status", "Byte probe (limitless)", "how did I sleep"):
+            self.assertEqual(self._bytes(msg, "cli", {"HERMES_SESSION_SOURCE": "kanban"}), 0, msg)
+
+    def test_oneshot_session_source_injects_zero_bytes(self):
+        """A gateway-hosted ``hermes -z`` turn: platform=cli, HERMES_SESSION_SOURCE bound "", launch policy source oneshot
+        (the 12-05 tek probes at 11:12, 11:14, 11:19 got the 223 B card)."""
+        msg = "Use tool_search with the query 'limitless feynman' and reply with only its raw JSON"
+        with self._with_policy_source("oneshot"):
+            self.assertEqual(self._bytes(msg, "cli"), 0)
+            self.assertEqual(self._bytes("how did I sleep", "cli"), 0)
+        self.assertEqual(self._bytes("how did I sleep", "cli", {"HERMES_SESSION_SOURCE": "oneshot"}), 0)
+
+    def test_attended_session_sources_still_get_the_card(self):
+        """Kevin's GUI / TUI / Telegram turns about himself keep the card."""
+        for source in ("gui", "tui", "cli", ""):
+            with self._with_policy_source(source):
+                self.assertGreater(self._bytes("how did I sleep", "cli"), 0, source)
+                self.assertGreater(self._bytes("limitless status", "cli", {"HERMES_SESSION_SOURCE": source}), 0, source)
+        self.assertGreater(self._bytes("how did I sleep", "telegram", {"HERMES_SESSION_SOURCE": "telegram"}), 0)
+
+    def test_unreadable_session_source_keeps_message_only_scoping(self):
+        from limitless import hook_scope
+        import types
+        broken = types.ModuleType("hermes_cli.plugin_session")  # no session_source: ImportError on the from-import
+        with mock.patch.dict(sys.modules, {"hermes_cli.plugin_session": broken}), \
+                mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(hook_scope.session_sources(), ())
+            self.assertTrue(hook_scope.in_domain("how did I sleep", "cli"))
+
+    def test_own_wellbeing_questions_still_get_the_card(self):
+        for msg in ("how did I sleep", "am I tired today?", "my focus is shot", "how's my energy",
+                    "did I keep my habits", "should I work out, how is my recovery", "limitless status"):
+            self.assertGreater(self._bytes(msg), 0, msg)
+        self.assertGreater(self._bytes("how did I sleep", "telegram"), 0)
+
+    def test_hook_scope_config_always_restores_every_turn_injection(self):
+        from limitless import hook_scope
+        calls = []
+        hook = hook_scope.scoped(lambda **kw: calls.append(kw) or {"context": "x"}, {"hook_scope": "always"})
+        self.assertEqual(hook(user_message="fix CI"), {"context": "x"})
+        off = hook_scope.scoped(lambda **kw: {"context": "x"}, {"hook_scope": "off"})
+        self.assertIsNone(off(user_message="how did I sleep"))
 
 
 if __name__ == "__main__":

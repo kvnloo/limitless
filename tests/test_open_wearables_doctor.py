@@ -72,7 +72,7 @@ class Row(unittest.TestCase):
         with mock.patch.dict(os.environ, env, clear=True):
             rows = doctor.report(cfg, NOW)
         names = [r["name"] for r in rows]
-        self.assertEqual(names[-2:], [NAME, "job NOOP export"])
+        self.assertEqual(names[-3:], [NAME, "job NOOP export", doctor.VERDICT_ROW])
         live = [dict(r, status="live") for r in rows if r["name"] != NAME]
         self.assertFalse(doctor.strict_failed(live + [rows[-2]]))
 

@@ -16,11 +16,11 @@ from limitless import glide_provider as gp  # noqa: E402
 NOW = 1894708800.0
 M, H = 60.0, 3600.0
 HINT = "set glide_attention to Glide's <profile>/glide/attention.json"
-OLD = {"block": None, "queue": [], "resume": None, "nudged": ""}   # what an older Glide writes: no wind_down key
+STOPPED = {"block": None, "queue": [], "resume": None, "nudged": ""}   # no event has been written yet
 
 
-def newer(**kw):
-    return dict(OLD, **dict({"wind_down": None}, **kw))
+def with_wind_down(**kw):
+    return dict(STOPPED, **dict({"wind_down": None}, **kw))
 
 
 class Case(unittest.TestCase):
@@ -48,9 +48,9 @@ class Case(unittest.TestCase):
 
 
 class SourceStatus(Case):
-    def test_the_words_are_the_eight_the_doctor_prints(self):
+    def test_the_words_are_the_seven_the_doctor_prints(self):
         self.assertEqual(gp.SOURCE_STATUSES, (
-            "not configured", "file missing", "unreadable", "older Glide (no wind-down event key)",
+            "not configured", "file missing", "unreadable",
             "ok: wind-down open", "ok: wind-down ended", "ok: no wind-down yet", "ok: focus block running"))
         for s in gp.SOURCE_STATUSES:
             self.assertNotRegex(s, r"\d")
@@ -72,41 +72,44 @@ class SourceStatus(Case):
         p.write_bytes(b"\xff\xfe\x00{")
         self.assertEqual(self.status(env={gp.ENV_KEY: str(p)}), "unreadable")
 
-    def test_older_glide_has_no_wind_down_key(self):
-        self.assertEqual(self.status(OLD), "older Glide (no wind-down event key)")
-        old = dict(OLD, resume={"saved": NOW - H, "night": "2030-01-14"})
-        self.assertEqual(self.status(old), "older Glide (no wind-down event key)")
+    def test_no_key_is_not_a_version_signal(self):
+        path = self.file(STOPPED)
+        self.assertEqual(gp.path_status(path, NOW), "ok: no wind-down yet")
+        self.assertEqual(gp.GlideProvider(path, now=NOW).current().cls, "unknown")
+        legacy = self.file(dict(STOPPED, resume={"saved": NOW - H, "night": "2030-01-14"}))
+        self.assertEqual(gp.path_status(legacy, NOW), "ok: no wind-down yet")
+        self.assertEqual(gp.GlideProvider(legacy, now=NOW).current().cls, "wind_down")
 
     def test_a_malformed_key_reads_as_absent_as_the_reader_does(self):
         for bad in ("yes", {"started": "soon"}, {"started": NOW + H}, {"started": NOW - H, "ended": NOW - 2 * H}):
-            self.assertEqual(self.status(dict(OLD, wind_down=bad)), "older Glide (no wind-down event key)", bad)
+            self.assertEqual(self.status(dict(STOPPED, wind_down=bad)), "ok: no wind-down yet", bad)
 
     def test_no_wind_down_yet(self):
-        self.assertEqual(self.status(newer()), "ok: no wind-down yet")
+        self.assertEqual(self.status(with_wind_down()), "ok: no wind-down yet")
 
     def test_wind_down_open(self):
         for by in ("nudge", "manual", "other"):
             ev = {"started": NOW - H, "by": by, "ended": None}
-            self.assertEqual(self.status(newer(wind_down=ev)), "ok: wind-down open", by)
+            self.assertEqual(self.status(with_wind_down(wind_down=ev)), "ok: wind-down open", by)
         ev = {"started": NOW - H, "by": "nudge", "ended": NOW + M}   # ends later
-        self.assertEqual(self.status(newer(wind_down=ev)), "ok: wind-down open")
+        self.assertEqual(self.status(with_wind_down(wind_down=ev)), "ok: wind-down open")
 
     def test_wind_down_ended(self):
         ev = {"started": NOW - H, "by": "nudge", "ended": NOW - M}
-        self.assertEqual(self.status(newer(wind_down=ev)), "ok: wind-down ended")
+        self.assertEqual(self.status(with_wind_down(wind_down=ev)), "ok: wind-down ended")
         ev = {"started": NOW - gp.WIND_DOWN_MAX_S - M, "by": "nudge", "ended": None}   # past the cap
-        self.assertEqual(self.status(newer(wind_down=ev)), "ok: wind-down ended")
+        self.assertEqual(self.status(with_wind_down(wind_down=ev)), "ok: wind-down ended")
 
     def test_a_running_focus_block_wins(self):
         block = {"start": NOW - M, "end": NOW + H, "minutes": 60}
         ev = {"started": NOW - H, "by": "nudge", "ended": None}
-        self.assertEqual(self.status(newer(block=block, wind_down=ev)), "ok: focus block running")
-        self.assertEqual(self.status(dict(OLD, block=block)), "ok: focus block running")
+        self.assertEqual(self.status(with_wind_down(block=block, wind_down=ev)), "ok: focus block running")
+        self.assertEqual(self.status(dict(STOPPED, block=block)), "ok: focus block running")
         over = {"start": NOW - 2 * H, "end": NOW - H, "minutes": 60}
-        self.assertEqual(self.status(newer(block=over)), "ok: no wind-down yet")
+        self.assertEqual(self.status(with_wind_down(block=over)), "ok: no wind-down yet")
 
     def test_env_wins_over_config_as_from_config_does(self):
-        good = self.file(newer(), "good.json")
+        good = self.file(with_wind_down(), "good.json")
         missing = str(self.home / "gone.json")
         self.with_config(good)
         self.assertEqual(self.status(env={}), "ok: no wind-down yet")
@@ -118,7 +121,7 @@ class SourceStatus(Case):
 
     def test_never_raises_and_reads_no_clock(self):
         ev = {"started": NOW - H, "by": "nudge", "ended": None}
-        path = self.file(newer(wind_down=ev))
+        path = self.file(with_wind_down(wind_down=ev))
         with mock.patch("time.time", side_effect=AssertionError("clock read")):
             for now in (None, "soon", float("nan"), True):
                 self.assertIn(gp.source_status({gp.ENV_KEY: path}, self.home, now), gp.SOURCE_STATUSES, now)
@@ -127,7 +130,7 @@ class SourceStatus(Case):
             self.assertEqual(gp.source_status({gp.ENV_KEY: "\0bad"}, self.home, NOW), "unreadable")
 
     def test_nothing_written(self):
-        path = self.file(newer())
+        path = self.file(with_wind_down())
         before = sorted((p.name, p.stat().st_mtime_ns) for p in self.home.iterdir())
         gp.source_status({gp.ENV_KEY: path}, self.home, NOW)
         self.assertEqual(sorted((p.name, p.stat().st_mtime_ns) for p in self.home.iterdir()), before)
@@ -151,19 +154,19 @@ class DoctorRow(Case):
     def test_each_problem_is_missing(self):
         self.check(self.row(env={gp.ENV_KEY: str(self.home / "nope.json")}), doctor.MISSING, "file missing")
         self.check(self.row("{not json"), doctor.MISSING, "unreadable")
-        self.check(self.row(OLD), doctor.MISSING, "older Glide (no wind-down event key)")
 
     def test_each_ok_is_live(self):
-        self.check(self.row(newer()), doctor.LIVE, "ok: no wind-down yet")
-        self.check(self.row(newer(wind_down={"started": NOW - H, "by": "nudge", "ended": None})),
+        self.check(self.row(STOPPED), doctor.LIVE, "ok: no wind-down yet")
+        self.check(self.row(with_wind_down()), doctor.LIVE, "ok: no wind-down yet")
+        self.check(self.row(with_wind_down(wind_down={"started": NOW - H, "by": "nudge", "ended": None})),
                    doctor.LIVE, "ok: wind-down open")
-        self.check(self.row(newer(wind_down={"started": NOW - H, "by": "manual", "ended": NOW - M})),
+        self.check(self.row(with_wind_down(wind_down={"started": NOW - H, "by": "manual", "ended": NOW - M})),
                    doctor.LIVE, "ok: wind-down ended")
-        self.check(self.row(newer(block={"start": NOW - M, "end": NOW + H, "minutes": 60})),
+        self.check(self.row(with_wind_down(block={"start": NOW - M, "end": NOW + H, "minutes": 60})),
                    doctor.LIVE, "ok: focus block running")
 
     def test_the_row_reads_the_doctors_config_with_env_first(self):
-        good = self.file(newer(), "good.json")
+        good = self.file(with_wind_down(), "good.json")
         self.check(self.row(cfg={gp.CONFIG_KEY: good}, env={}), doctor.LIVE, "ok: no wind-down yet")
         self.check(self.row(cfg={gp.CONFIG_KEY: good}, env={gp.ENV_KEY: str(self.home / "gone.json")}),
                    doctor.MISSING, "file missing")

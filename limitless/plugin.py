@@ -25,9 +25,11 @@ import time
 from datetime import date
 from typing import Callable
 
-from . import (bedtime, capture, card, card_view, catchup, coach_skill, explain_back, focus_safe, health_shelf, jobs,
-               jobs_runner, missed_brief,
-               labeler, modes, prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
+from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, feynman, focus_safe,
+               health_shelf, jobs, jobs_runner, meal, meal_intake, missed_brief,
+               hook_scope, labeler, modes, night_queue, predict_hooks, predict_prepare, predict_push, predict_ripple,
+               predict_sanity, predict_store,
+               prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
                tools, window_provider)
 from .envelope import missing
 from .prediction import LAG_DAYS as _PREDICTION_LAGS
@@ -82,7 +84,13 @@ def _scorecard(args, now):
 def _capture(args, now):
     if args.get("kind") == explain_back.KIND:
         return explain_back.reply(state_dir(), args.get("text"), now)
+    if args.get("kind") == feynman.KIND:
+        return feynman.reply(state_dir(), args.get("text"), now)
     return capture.capture(state_dir(), args.get("text"), now)
+
+
+def _meal_draft(args, now):
+    return meal_intake.tool(state_dir(), args, now, config())
 
 
 def _catchup(args, now):
@@ -138,6 +146,20 @@ def _quiet(args, now):
     return tools.quiet(state_dir(), now)
 
 
+def _autonomy(args, now):
+    return autonomy.tool(state_dir(), now, os.environ)
+
+
+def _night_queue(args, now):
+    def fallback():
+        return tools.priorities(_reader(), now, date.fromtimestamp(now))["value"]["line"]
+    return night_queue.tool(state_dir(), args, now, fallback)
+
+
+def _meal(args, now):
+    return meal.tool(state_dir(), args, now, config(), os.environ, raw=card.raw_in_prompt(os.environ))
+
+
 def _blocks(args, now):
     return tools.blocks(_reader(), now)
 
@@ -182,6 +204,10 @@ def _explain_back(args, now):
     return tools.explain_back(_reader(), now, raw=card.raw_in_prompt(os.environ))
 
 
+def _feynman(args, now):
+    return tools.feynman(_reader(), now, raw=card.raw_in_prompt(os.environ))
+
+
 def _palace(args, now):
     reader = _reader()
     win = tools.window(reader, now, _bands())
@@ -190,7 +216,10 @@ def _palace(args, now):
 
 
 def _propose(args, now):
-    return tools.propose(_reader(), now, date.fromtimestamp(now), _bands(), offer_compensation=True)
+    meal_requested = args.get('meal_requested') is True
+    return tools.propose(_reader(), now, date.fromtimestamp(now), _bands(),
+                         offer_compensation=not meal_requested and args.get('dry_run') is not True,
+                         meal_requested=meal_requested)
 
 
 def _priorities(args, now):
@@ -223,6 +252,159 @@ def _experiment(args, now):
 
 def _result_tier(args, now):
     return result_tier.tool()
+
+
+def _predict_label(text: str) -> dict:
+    clean = " ".join(w for w in str(text or "ready").replace("_", " ").split() if not any(c.isdigit() for c in w))
+    return {"label": clean or "ready", "tier": "T1", "modality": "derived"}
+
+
+def _now(args, now):
+    st = state_dir()
+    store = predict_store.PredictStore(st, os.environ)
+    refresh = bool(args.get("refresh"))
+    surface = args.get("surface") or "phone"
+    pkt = store.read_now() if not refresh else {}
+    if not pkt:
+        ctx, _kb, _asks, _prop = predict_prepare.build_context(
+            st, now, event_kind="tool_now", surface=surface, at_boundary=True,
+            recent_intents=store.recent_intents(k=2), env=os.environ, bands=_bands(),
+        )
+        pred = store.predict_topk(ctx, top_k=3)
+        cache = store.read_prepare_cache()
+        pkt = predict_prepare.build_now_packet(ctx, pred, cache, now=now, mode=predict_store.predict_mode(env=os.environ))
+        if refresh:
+            pkt = store.write_now(pkt)
+    protected = bool(pkt.get("flow_protected"))
+    lab = "flow protected stay quiet" if protected else f"limitless now {pkt.get('mode') or 'off'}"
+    return {
+        "value": pkt,
+        "modality": "derived",
+        "age_h": None,
+        "evidence_tier": "indirect",
+        "label": _predict_label(lab),
+    }
+
+
+def _predict(args, now):
+    st = state_dir()
+    store = predict_store.PredictStore(st, os.environ)
+    surface = args.get("surface") or "phone"
+    do_prepare = bool(args.get("prepare"))
+    do_ripple = bool(args.get("publish_ripple"))
+    do_train = bool(args.get("train"))
+    do_sanity = bool(args.get("sanity_check"))
+    preview_push = bool(args.get("preview_phone_push"))
+    force_ripple = bool(args.get("force_ripple"))
+    mode = predict_store.predict_mode(env=os.environ)
+
+    trained = store.retrain(now=now) if do_train else None
+    if do_prepare or do_ripple:
+        res = predict_prepare.run_cycle(
+            st,
+            now=now,
+            event_kind="tool_predict",
+            surface=surface,
+            at_boundary=True,
+            do_prepare=True,
+            publish_ripple_fn=(
+                (lambda **kw: predict_ripple.publish_now_card(**dict(kw, force=force_ripple)))
+                if do_ripple else None
+            ),
+            env=os.environ,
+            bands=_bands(),
+        )
+        now_pkt = res["now"]
+        pred = res["prediction"]
+        cache = res["prepare_cache"]
+        ripple_out = res["ripple"]
+    else:
+        ctx, _kb, _asks, _prop = predict_prepare.build_context(
+            st, now, event_kind="tool_predict", surface=surface, at_boundary=True,
+            recent_intents=store.recent_intents(k=2), env=os.environ, bands=_bands(),
+        )
+        pred = store.predict_topk(ctx, top_k=3)
+        cache = store.read_prepare_cache()
+        now_pkt = store.read_now() or predict_prepare.build_now_packet(ctx, pred, cache, now=now, mode=mode)
+        ripple_out = None
+
+    sanity = predict_sanity.run_sanity_check(st, now=now, env=os.environ) if do_sanity else None
+    phone_push = None
+    if preview_push:
+        art = store.active_prepared(now=now)
+        if art is None:
+            items = cache.get("items") if isinstance(cache, dict) else {}
+            top_i = pred.get("top_intent")
+            if isinstance(items, dict) and top_i in items:
+                art = dict(items[top_i], prediction_id=pred.get("prediction_id"))
+        phone_push = predict_push.evaluate_phone_nudge(
+            store=store,
+            now_packet=now_pkt,
+            prediction=pred,
+            artifact=art,
+            now=now,
+            env=os.environ,
+            dry_run=True,
+        )
+
+    top_intent = pred.get("top_intent") or "stay_silent"
+    val = {
+        "mode": mode,
+        "commit_execute": predict_store.commit_execute_enabled(env=os.environ),
+        "phone_push_enabled": predict_store.phone_push_enabled(env=os.environ),
+        "prediction": {k: pred[k] for k in ("prediction_id", "source", "top_intent", "top_p",
+                                            "surface_allowed", "surface_threshold", "silence_reason", "topk")},
+        "prepared": cache.get("items") if isinstance(cache, dict) else {},
+        "abab": store.abab_summary(),
+        "trained": trained,
+        "ripple": ripple_out,
+        "phone_push": phone_push,
+        "sanity": sanity,
+    }
+    label_word = (
+        ("sanity check ok" if sanity["ok"] else "sanity check needs attention")
+        if sanity is not None else top_intent
+    )
+    return {
+        "value": val,
+        "modality": "derived",
+        "age_h": None,
+        "evidence_tier": "indirect",
+        "label": _predict_label(label_word),
+    }
+
+
+def _predict_feedback(args, now):
+    st = state_dir()
+    store = predict_store.PredictStore(st, os.environ)
+    pred_id = args.get("prediction_id")
+    outcome = args.get("outcome")
+    latency_ms = args.get("latency_ms")
+    if outcome is not None:
+        if not isinstance(pred_id, str) or not pred_id.strip():
+            now_pkt = store.read_now()
+            active = now_pkt.get("active_prediction") if isinstance(now_pkt.get("active_prediction"), dict) else {}
+            pred_id = active.get("prediction_id") or "unknown"
+        fb = store.record_feedback(ts=now, prediction_id=str(pred_id), outcome=str(outcome), latency_ms=latency_ms)
+        if args.get("retrain"):
+            fb["retrained"] = store.retrain(now=now)
+        fb["abab"] = store.abab_summary()
+        return {
+            "value": fb,
+            "modality": "derived",
+            "age_h": None,
+            "evidence_tier": "direct",
+            "label": _predict_label(f"feedback {outcome}"),
+        }
+    summary = store.abab_summary()
+    cal_status = (summary.get("calibration") or {}).get("status") or "uncalibrated"
+    return {
+        "value": summary,
+        "modality": "derived",
+        "age_h": None,
+        "evidence_tier": "indirect",
+        "label": _predict_label(f"calibration {cal_status}"),
+    }
 
 
 def _card_view(args, now):
@@ -371,12 +553,25 @@ score, no streak. Read-only; nothing is written or sent."), _experiment, "🧪")
         "Record one thought, idea or to-do for later triage by appending it to the capture log. It only "
         "records: do not start, plan or delegate the captured item. With `kind: explain_back` it records the "
         "person's answer to the state card's explain-back offer, verbatim (Later or a bare Voice tap records "
-        "nothing); never grade the answer and never ask a follow-up about it.",
+        "nothing); never grade the answer and never ask a follow-up about it. With `kind: feynman` it records "
+        "the answer to a Feynman prompt (a line starting \"Feynman:\") the same way; its \"I could not explain X\" "
+        "phrases come back later as relearn prompts.",
         {"text": {"type": "string", "description": "The captured text, verbatim."},
-         "kind": {"type": "string", "enum": [explain_back.KIND],
-                  "description": "explain_back only for an answer to the explain-back offer; leave it out "
-                                 "otherwise."}}, ["text"]),
+         "kind": {"type": "string", "enum": [explain_back.KIND, feynman.KIND],
+                  "description": "explain_back only for an answer to the explain-back offer, feynman only for an "
+                                 "answer to a Feynman prompt; leave it out otherwise."}}, ["text"]),
         _capture, "📝"),
+    "limitless_meal_draft": (_schema(
+        "limitless_meal_draft",
+        "Draft one meal the person says they ate, so they can confirm it with one tap in their meal app. It "
+        "only drafts: it never logs a meal, never estimates calories (the app reads the words on the phone) and "
+        "never says the meal is in the diary. Pass their words verbatim. The same meal typed into the app and "
+        "said here becomes one draft. `action` list says how many drafts wait to go to the phone; flush retries "
+        "delivery.",
+        {"text": {"type": "string", "description": "What was eaten, in the person's words."},
+         "meal": {"type": "string", "enum": list(meal_intake.MEALS), "description": "Only when they said which."},
+         "action": {"type": "string", "enum": list(meal_intake.ACTIONS)}}),
+        _meal_draft, "🍽️"),
     "limitless_catchup": (_schema(
         "limitless_catchup",
         "A short catch-up since the person last wrote to an agent: at most 5 plain lines, TLDR first with at \
@@ -480,6 +675,51 @@ or heart rate variability, no clock time, no advice. Read-only; nothing is writt
 tonight (until they wake up) or snoozed (until they write again), whether a push would be dropped and the \
 plain reason, with a label. The person sets it with one whole-message reply (quiet, quiet tonight, snooze, \
 on); there are no clock times or durations. Read-only; nothing is written or sent."), _quiet, "🔕"),
+    "limitless_autonomy": (_schema(
+        "limitless_autonomy",
+        "Whether the owner is asleep and the agent is autonomous, from phone Sleep mode: state autonomous \
+(Sleep mode on, not left on, began within one night), normal (off, left on or older than a night) or unknown (no \
+Sleep mode file); source push (the phone pushed it) or poller; since, when the activation began; and line, the \
+card line every turn carries while autonomous. Autonomous means: decide reversible steps without asking, park \
+material asks (money, secrets, sudo, deletes outside sandboxes, pushing to main, posting as the owner) for the \
+wake brief, never approve them. Read-only; nothing is written, and no config, approval or toolset changes."),
+        _autonomy, "🌙"),
+    "limitless_night_queue": (_schema(
+        "limitless_night_queue",
+        "The night queue: the owner's ordered list of what to work on while they sleep, in their own words. \
+action list (default, read-only): the items top first, and when the queue is empty the fallback, \
+limitless_priorities' first unmet outcome. add {text, position?}: add the owner's words verbatim (position is \
+one-based, the end by default). move {id, position}: reorder. drop {id}: remove. Every write needs confirm true: \
+the owner telling you what to focus on tonight is that yes; never add your own ideas. When Sleep mode turns on, \
+one Night run card for tek carries the queue in this order.",
+        {"action": {"type": "string", "enum": list(night_queue.ACTIONS)},
+         "text": {"type": "string", "description": "add: the owner's words, verbatim"},
+         "position": {"type": "integer", "description": "add/move: one-based place in the queue, top is one"},
+         "id": {"type": "string", "description": "move/drop: the item id from list"},
+         "confirm": {"type": "boolean", "description": "true only with the owner's yes in this turn"}}),
+        _night_queue, "🗒️"),
+    "limitless_meal": (_schema(
+        "limitless_meal",
+        "One meal that fits now, from the recipe pool (Mealie at config meal_mealie_url, else its cache, else \
+config meal_recipes_file, else the canonical 25-recipe Blueprint + Blue Zones corpus), scored with two sliders: \
+lazy (0 up for cooking .. 1 very lazy: the effort budget) and health (0 comfort first .. 1 health first). Every \
+recipe has health (Blueprint + Blue Zones food rules over its ingredients: beans, greens, nuts, whole grain, olive \
+oil, plant share, processing, added sugar; a proxy, never measured), taste (from the person's own taps only), \
+comfort and effort. A pick always keeps the realistic floor and the week's Blue Zones line: comfort is budgeted, \
+not banned. action pick (default): the one meal, two alternatives and the offer line with its reply (Ate it / \
+Swapped / Skipped). action tap {recipe, tap ate|swapped|skipped, swapped_to?, confirm}: records the person's own \
+tap, which updates taste; write only with confirm true from the person's tap in this turn. action week: one meal \
+per day for seven days at these sliders and whether the week stays on the line. Offer it only at a meal event \
+(waking, the end of a focus block), never on a clock and never inside a focus block. Food only: never a \
+supplement, medicine or amount to take, never a diagnosis. Scores only under the raw opt-in.",
+        {"action": {"type": "string", "enum": list(meal.ACTIONS)},
+         "lazy": {"type": "number", "description": "0 up for cooking .. 1 very lazy (default 0.5)"},
+         "health": {"type": "number", "description": "0 comfort first .. 1 health first (default 0.5)"},
+         "recipe": {"type": "string", "description": "tap: the offered meal's name or slug"},
+         "tap": {"type": "string", "enum": list(meal.TAPS)},
+         "swapped_to": {"type": "string", "description": "tap swapped: what was eaten instead, when in the pool"},
+         "confirm": {"type": "boolean", "description": "tap: true only with the person's own tap in this turn"}}),
+        _meal, "🥗"),
     "limitless_blocks": (_schema(
         "limitless_blocks",
         "Deep-work focus blocks from app activity (the ActivityWatch DB; work apps in config flow_work_apps): \
@@ -581,6 +821,15 @@ for the latest wake and how many answers the last seven days hold, in plain word
 Self-reported. The words only; the answers' text needs the person's raw opt-in. It is a suggestion: never grade \
 an answer, never ask a follow-up of your own, no score, no streak; a skipped offer is not logged. Read-only; \
 nothing is written or sent."), _explain_back, "🗣️"),
+    "limitless_feynman": (_schema(
+        "limitless_feynman",
+        "The Feynman push: one short intuition prompt (guess the idea before reading, how could you have come up \
+with it, explain it simply and find the gap, change one part, re-solve from memory) that rides the wake brief, the \
+explain-back offer and the bedtime question, on the person's own topics from local config. Returns this week's \
+wake prompts and the open gaps (things the person said they could not explain, re-asked one, three and seven days \
+later) in words, and coach_today: the pushed coach's prompts this wake day (pretest, explain-back, re-derive, \
+night replay; at most four). A gap's words only with the raw opt-in. Never grade an answer or ask a follow-up; save an answer \
+with limitless_capture kind feynman. No score, no streak. Read-only; nothing is written or sent."), _feynman, "🧠"),
     "limitless_palace": (_schema(
         "limitless_palace",
         "Whether the one optional memory palace offer fits now, in plain words: off (config palace_link is not \
@@ -608,7 +857,9 @@ never trigger a rule; no rule uses a clock time. The value is {action, because, 
 names used), note}, digit-free; modality derived, evidence_tier the weakest of the labels used. It only \
 suggests: the agent must ask the person before doing anything. A compensation note is offered once per \
 priority per week; read that note once without adding amounts or inferring causation. Nothing is sent, \
-scheduled or started."), _propose, "🪶"),
+scheduled or started. When the person explicitly asks for a meal, meal_requested can opt into one meal \
+label between focus blocks after the priority gate. dry_run prevents recording a compensation note.",
+        {"meal_requested": {"type": "boolean"}, "dry_run": {"type": "boolean"}}), _propose, "🪶"),
     "limitless_schedule": (_schema(
         "limitless_schedule",
         "Every recurring Limitless job (wake brief, back from nap, the bedtime question, the habit check-in, \
@@ -665,6 +916,42 @@ Each replaced result leaves one content-free audit row (the glob and the count, 
 {filter (on or off), tool_globs and raw_numbers_opt_in in words, host_hook (known, or unknown when this host has \
 no transform_tool_result hook)}; modality derived, age_h null, a digit-free T1 label. Never names a glob or a \
 tool. Read-only; nothing is written or sent."), _result_tier, "🔢"),
+    "limitless_now": (_schema(
+        "limitless_now",
+        "Live NOW state packet shared by phone sessions, Studio agents, and the Ripple dashboard: current Limitless "
+        "flow protection state, Studio Kanban lane counts, active prediction, prepared next moves, and calibration. "
+        "Read-only by default; pass refresh: true to persist an updated now.json.",
+        properties={
+            "refresh": {"type": "boolean", "description": "Persist an updated now.json snapshot (default false)."},
+            "surface": {"type": "string", "description": "Active surface label (phone, ripple, desktop)."},
+        }), _now, "🧭"),
+    "limitless_predict": (_schema(
+        "limitless_predict",
+        "Hermes-backend next-intent predictor and speculative prepare cache for phone + Studio Ripple workflows. "
+        "Respects Limitless sleep, quiet, focus-block, and focused-mode silence gates (stay_silent by default when "
+        "protected). Pass prepare: true to pre-warm artifacts, publish_ripple: true to update the Ripple live card, "
+        "or train: true to run chronological holdout evaluation for the online ranker.",
+        properties={
+            "prepare": {"type": "boolean", "description": "Run speculative prepare into prepare_cache.json."},
+            "publish_ripple": {"type": "boolean", "description": "Publish deduplicated limitless-now card to Ripple."},
+            "force_ripple": {"type": "boolean", "description": "Force Ripple card publish even if unchanged."},
+            "train": {"type": "boolean", "description": "Retrain the holdout-gated online ranker on local episodes."},
+            "sanity_check": {"type": "boolean", "description": "Run all seven read-only predictive-loop sanity invariants."},
+            "preview_phone_push": {"type": "boolean", "description": "Dry-run the send_gate-backed 1-tap phone nudge."},
+            "surface": {"type": "string", "description": "Active surface label (phone, ripple, desktop)."},
+        }), _predict, "⚡"),
+    "limitless_predict_feedback": (_schema(
+        "limitless_predict_feedback",
+        "Record a 1-tap human outcome (committed, edited, dismissed, undone, expired) for a Limitless prediction, "
+        "updating online silence-threshold calibration and training episodes; omit outcome to read the ABAB holdout "
+        "and calibration summary read-only.",
+        properties={
+            "prediction_id": {"type": "string", "description": "Prediction id to record feedback for."},
+            "outcome": {"type": "string", "enum": ["committed", "edited", "dismissed", "undone", "expired"],
+                        "description": "Human outcome for the prediction."},
+            "latency_ms": {"type": "number", "description": "Optional decision latency in milliseconds."},
+            "retrain": {"type": "boolean", "description": "Retrain the holdout-gated ranker after recording."},
+        }), _predict_feedback, "🎯"),
 }
 
 
@@ -712,13 +999,27 @@ def register(ctx) -> None:
     # config tool_only (off by default) skips both pre_llm_call hooks: no context injection, tools only
     # (tool_only.py; the sandboxed health profile, docs/health-network-identity.md section 4)
     if not tool_only.active():
-        ctx.register_hook("pre_llm_call", card.make_pre_llm_call(
-            clock=lambda: time.time(), today=lambda: date.fromtimestamp(time.time()), bands=_bands()))
-        # after an absence over catchup_after_h, the first turn also gets a short catch-up (once per absence)
-        ctx.register_hook("pre_llm_call", catchup.make_pre_llm_call(clock=lambda: time.time()))
-    # bedtime capture (off unless config bedtime_capture is "on"): an admitted message in an asleep or
-    # wind_down window is saved for tomorrow and acknowledged; any error lets it through to the agent
-    ctx.register_hook("post_gateway_admission", bedtime.make_post_gateway_admission(clock=lambda: time.time()))
+        # both hooks are domain-scoped (hook_scope.py): a turn that is not about sleep / energy / focus / habits gets
+        # 0 bytes; the limitless_* tools are the pull path. Config hook_scope "always" restores every-turn injection.
+        ctx.register_hook("pre_llm_call", hook_scope.scoped(card.make_pre_llm_call(
+            clock=lambda: time.time(), today=lambda: date.fromtimestamp(time.time()), bands=_bands())))
+        # after an absence over catchup_after_h, the next domain turn also gets a short catch-up (once per absence)
+        ctx.register_hook("pre_llm_call", hook_scope.scoped(catchup.make_pre_llm_call(clock=lambda: time.time())))
+        # while phone Sleep mode says the owner is asleep, every turn (any domain: not scoped) gets the one
+        # autonomy line (autonomy.py, docs/night-autonomy.md); otherwise this hook adds nothing
+        ctx.register_hook("pre_llm_call", autonomy.make_pre_llm_call(clock=lambda: time.time()))
+    # bedtime capture (off unless config bedtime_capture is "on") + predictive admission observer composed into
+    # one post_gateway_admission hook so bedtime capture's return contract stays primary and single-hooked
+    _bedtime_hook = bedtime.make_post_gateway_admission(clock=lambda: time.time())
+    _predict_admit = predict_hooks.make_hooks(clock=lambda: time.time())["post_gateway_admission"]
+
+    def _post_gateway_admission(**kwargs):
+        out = _bedtime_hook(**kwargs)
+        if out is not None:
+            return out
+        return _predict_admit(**kwargs)
+
+    ctx.register_hook("post_gateway_admission", _post_gateway_admission)
     # focus safe (off unless config focus_safe is "warn"): a shell command that drives the person's phone or
     # desktop instead of an agent display gets one content-free audit line; it never blocks or rewrites args
     ctx.register_hook("pre_tool_call", focus_safe.make_pre_tool_call(clock=lambda: time.time()))
@@ -736,3 +1037,6 @@ def register(ctx) -> None:
     # the plugin's decision window as Hermes' cron window provider, when the host has register_window_provider
     # and config window_provider is not off; held jobs wait for their window; never raises (window_provider.py)
     window_provider.register(ctx)
+    # phone-first + Studio Ripple predictive loop hooks (off unless config predict_loop is shadow|prepare|ripple;
+    # zero pre_llm_call hooks -> 0 B prompt rot; fail-open; feature-detected against host VALID_HOOKS)
+    predict_hooks.register(ctx, clock=lambda: time.time(), skip_hooks=("post_gateway_admission",))

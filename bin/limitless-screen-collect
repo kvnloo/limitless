@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""limitless-screen-collect [--write] [--serial S] [--connect] [--from-file F [--tz Z]]: phone unlocks into
+screen-events.jsonl, read-only over adb.
+
+One run reads `adb -s <serial> shell dumpsys usagestats` (and the phone's time zone) and appends the unlock rows
+that are not in the file yet: `{"ts": epoch_ms, "type": "KEYGUARD_HIDDEN", "pkg": "android"}`. It never wakes,
+unlocks or drives the phone, and it sends nothing. Without --write it is a dry run: nothing is written.
+
+The serial is --serial, else $LIMITLESS_SCREEN_SERIAL, else config "screen_adb_serial". adb is $LIMITLESS_ADB_BIN,
+else `adb` on PATH. --connect tries one `adb connect` first when the serial is host:port. --from-file reads a saved
+dump instead of the phone (--tz: the zone its times are in).
+
+The state dir is $LIMITLESS_STATE, else "state" in $LIMITLESS_CONFIG (~/.config/limitless/config.json).
+The phone keeps about one day of these events: run it at least twice a day. A phone that is not reachable is one
+skipped run (exit 0), never a retry. Prints one line in words ("screen events: added"), never a path, device, time
+or count. Exit 0, 1 (the state dir could not be written) or 2 (usage). See docs/sleep.md.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from limitless import screen_collect  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(screen_collect.main(sys.argv[1:]))

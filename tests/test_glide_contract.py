@@ -1,7 +1,7 @@
 """Contract: GlideProvider against the attention.json Glide's own writer produces. Synthetic only.
 
 Pinned to https://github.com/kvnloo/glide ``glide/attention.py`` at main
-051b98ca74985194b8afde99b9dc0db81667be5e (the file last changed in 299bc1d). Writers: ``save`` (via
+0ca262c6687aa6843f2d3fa28c5d7cb912a31b4e. Writers: ``save`` (via
 ``start_block``, ``stop_block``, ``route``, ``wind_down``, ``take_resume``); reader default: ``load``.
 
 ``tests/fixtures/glide/contract.json`` is the file those writers leave at each step, made by running
@@ -30,7 +30,7 @@ from limitless import flow_week, plugin, tier_audit, wind_down  # noqa: E402
 from limitless import glide_provider as gp  # noqa: E402
 
 GOLDEN = ROOT / "tests" / "fixtures" / "glide" / "contract.json"
-GLIDE_SHA = "051b98ca74985194b8afde99b9dc0db81667be5e"  # kvnloo/glide main; glide/attention.py at 299bc1d
+GLIDE_SHA = "0ca262c6687aa6843f2d3fa28c5d7cb912a31b4e"
 
 # Key names in glide/attention.py at GLIDE_SHA (names only).
 TOP_KEYS = {"block", "queue", "resume", "nudged"}               # save(); load()'s default on a bad file
@@ -123,7 +123,8 @@ class Shape(Tmp):
 
     def test_every_state_has_the_top_level_keys(self):
         for step, s in self.g["states"].items():
-            self.assertEqual(set(s), TOP_KEYS, step)
+            keys = TOP_KEYS | ({"wind_down"} if step in ("after_wind_down", "after_take_resume") else set())
+            self.assertEqual(set(s), keys, step)
         self.assertEqual(self.g["states"]["missing_load"], EMPTY)
         self.assertEqual(self.g["malformed_load"], EMPTY)
 
@@ -146,9 +147,12 @@ class Shape(Tmp):
         self.assertEqual(s["nudged"], s["resume"]["night"])
         self.assertIsNone(s["block"])
 
-    def test_glide_has_no_explicit_wind_down_key(self):
-        for step, s in self.g["states"].items():
-            self.assertNotIn("wind_down", s, step)
+    def test_glide_opens_and_closes_the_explicit_event(self):
+        states = self.g["states"]
+        self.assertEqual(states["after_wind_down"]["wind_down"],
+                         {"started": ANCHOR, "by": "manual", "ended": None})
+        self.assertEqual(states["after_take_resume"]["wind_down"],
+                         {"started": ANCHOR, "by": "manual", "ended": ANCHOR + 86400})
 
 
 class Provider(Tmp):
@@ -176,7 +180,12 @@ class Provider(Tmp):
 
     def test_resume_taken_next_morning_is_unknown_but_nudged_stays(self):
         s = self.g["states"]["after_take_resume"]
-        self.assertEqual(self.state("after_take_resume", ANCHOR + 20 * M).cls, "unknown")
+        self.assertEqual(self.state("after_take_resume", s["wind_down"]["ended"]).cls, "unknown")
+        closed_early = json.loads(json.dumps(s))
+        closed_early["wind_down"]["ended"] = ANCHOR + 20 * M
+        path = self.write(closed_early)
+        self.assertEqual(gp.GlideProvider(path, now=ANCHOR + 20 * M - 1).current().cls, "wind_down")
+        self.assertEqual(gp.GlideProvider(path, now=ANCHOR + 20 * M).current().cls, "unknown")
         self.assertTrue(wind_down.glide_nudged(s, s["nudged"]))
 
     def test_missing_file_is_unknown(self):
@@ -250,6 +259,22 @@ def regen(glide_src):
     doc = {"glide": {"repo": "https://github.com/kvnloo/glide", "file": "glide/attention.py", "sha": GLIDE_SHA},
            "anchor": ANCHOR, "states": {k: states[k] for k in STEPS}, "malformed_load": states["malformed_load"]}
     GOLDEN.write_text(json.dumps(doc, indent=1) + "\n")
+
+class Discovery(Tmp):
+    """The provider finds Glide's file through the same fallback order as Glide."""
+
+    def test_hermes_home_glide_dir_is_found_with_no_override(self):
+        hh = os.path.join(self.dir, "hh")
+        os.makedirs(os.path.join(hh, "glide"))
+        p = os.path.join(hh, "glide", "attention.json")
+        open(p, "w").write("{}")
+        self.assertEqual(gp.attention_path({"HERMES_HOME": hh}, {}, home=self.dir), p)
+
+    def test_explicit_env_wins_over_the_fallbacks(self):
+        self.assertEqual(gp.attention_path({gp.ENV_KEY: "x.json"}, {}, home=self.dir), "x.json")
+
+    def test_nothing_found_is_none(self):
+        self.assertIsNone(gp.attention_path({}, {}, home=self.dir))
 
 
 if __name__ == "__main__":

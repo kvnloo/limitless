@@ -43,13 +43,15 @@ STATE_KEYS = {
     "habit_week": ("running", "not running"),
     "habit_today": ("Done", "No", "Skipped", "unlogged"),
     "priority_hold": (True,),
+    "meal_requested": (True,),
 }
 
 # How each ``because`` names a label (the words it cites, never a number).
 LABEL_WORDS = {"asleep": "asleep", "quiet": "quiet", "focus_block": "focus block", "mode": "mode",
                "post_wake_peak": "post-wake peak", "peak_ask": "peak ask", "window": "window", "anki": "Anki",
                "palace": "memory palace link",
-               "habit_week": "habit week", "habit_today": "today", "priority_hold": "priority"}
+               "habit_week": "habit week", "habit_today": "today", "priority_hold": "priority",
+               "meal_requested": "meal was requested"}
 
 # The rule table, in order. ``when``: label name -> the values that satisfy it (all must hold).
 RULES = (
@@ -66,6 +68,10 @@ RULES = (
      "because": "post-wake peak is open and a peak ask is waiting: one decision fits this stretch"},
     {"id": "priority-hold", "when": {"priority_hold": (True,)}, "action": NO_SUGGESTION,
      "because": "the lowest unresolved priority comes first"},
+    {"id": "meal-request", "when": {"meal_requested": (True,), "asleep": (False,), "quiet": ("on",),
+                                     "focus_block": ("between blocks",), "window": ("peak", "trough", "anytime")},
+     "action": "consider a meal",
+     "because": "a meal was requested while not asleep, with quiet mode inactive and the window between focus blocks"},
     {"id": "anki-trough", "when": {"window": ("trough",), "anki": ("set",)}, "action": "a short Anki review",
      "because": "a trough window is open and an Anki collection is set: a light review fits a lighter moment"},
     {"id": "palace-trough", "when": {"window": ("trough",), "anki": ("not set",), "palace": ("set",)},
@@ -127,7 +133,7 @@ def propose(state: Any, priorities=None, habit_layer=None) -> dict:
             order = priorities['order']
             candidate = next((rule['id'] for rule in RULES if _matches(rule, state)), None)
             layer = {'anki-trough': 'learning-flow', 'palace-trough': 'learning-flow',
-                     'habit-checkin': habit_layer}.get(candidate)
+                     'habit-checkin': habit_layer, 'meal-request': 'nutrition'}.get(candidate or '')
             if layer not in order or order.index(layer) > order.index(root['id']):
                 state = dict(state, priority_hold=True)
         for rule in RULES:

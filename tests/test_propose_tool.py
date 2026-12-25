@@ -180,6 +180,47 @@ class Tool(unittest.TestCase):
         self.assertEqual(res["evidence_tier"], "none")
 
 
+class Meal(unittest.TestCase):
+    env: dict
+    st: Path
+    tmp: tempfile.TemporaryDirectory
+    setUp, tearDown = Tool.setUp, Tool.tearDown
+    config, woke, sleep_ready = Tool.config, Tool.woke, Tool.sleep_ready
+    # Reuse the upstream fixture builders, not a mocked rule, priority, or tool handler.
+    def call_meal(self, requested=True):
+        with mock.patch.dict(os.environ, self.env), mock.patch('time.time', return_value=NOW):
+            return json.loads(plugin._handler(plugin.TOOLS['limitless_propose'][1], 'limitless_propose')(
+                {'meal_requested': requested, 'dry_run': True}))
+
+    def test_real_registered_handler_renders_one_meal_and_keeps_holds(self):
+        from test_flow_week_hooks import write_db
+
+        self.woke(7)
+        self.sleep_ready(aw_db='meal-aw.db', flow_work_apps=['Editor'])
+        (self.st / 'profile.json').write_text(json.dumps({'goals': ['body-composition']}))
+        db = self.st / 'meal-aw.db'
+        write_db(db, [(NOW - 180, NOW - 60, 'Reader')])
+        before = snapshot(Path(self.tmp.name))
+        positive = self.call_meal()
+        self.assertEqual(positive['value']['rule_id'], 'meal-request', positive)
+        self.assertRegex(positive['value']['meal'], r'^Meal: [^\d\n]+$')
+        self.assertEqual(snapshot(Path(self.tmp.name)), before)
+        self.assertNotIn('meal', self.call_meal(False)['value'])
+        db.unlink()
+        self.assertNotIn('meal', self.call_meal()['value'])  # no proof of a break
+        write_db(db, [(NOW - 1800, NOW - 20, 'Editor')])
+        self.assertEqual(self.call_meal()['value']['rule_id'], 'focus-block')
+        quiet.write(self.st, quiet.OFF, NOW - 60)
+        self.assertEqual(self.call_meal()['value']['rule_id'], 'quiet')
+        (self.st / 'quiet.json').unlink()
+        db.unlink()
+        write_db(db, [(NOW - 180, NOW - 60, 'Reader')])
+        self.config(aw_db='meal-aw.db', flow_work_apps=['Editor'])
+        self.assertEqual(self.call_meal()['value']['rule_id'], 'priority-hold')
+        if os.getenv('MEAL_DRY_PROOF') == '1':
+            print(f"limitless_propose dry run: {positive['value']['meal']} — {positive['value']['because']}")
+
+
 class Wiring(unittest.TestCase):
     def test_description_says_it_only_suggests(self):
         desc = plugin.TOOLS["limitless_propose"][0]["description"]

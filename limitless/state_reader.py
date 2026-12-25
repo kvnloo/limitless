@@ -41,7 +41,8 @@ else ~/.local/state/limitless. Shapes read (see tests/fixtures/state for synthet
   rides file           optional JSONL exercise-session export, config "rides_file" (relative to the state dir;
                        none by default), one row per session: {"start": ISO-8601 with offset, "duration_s",
                        "kind", "source"}; only kinds in config "ride_kinds" are rides; read only through
-                       ride_rows (any HR or power field is T0 and is never read)
+                       ride_rows, or activity_rows for every kind (the Form app's workouts are kind
+                       "strength_training"); any HR or power field is T0 and is never read
   sleep file           optional JSONL of wearable nightly sleep summaries, config "sleep_file" (relative to the
                        state dir; none by default), one row per night and source: {"night": "YYYY-MM-DD" (the
                        evening the night began), "asleep_s": int, "source"[, "start", "end"]}; read only through
@@ -80,6 +81,7 @@ _ID_NAME = re.compile(r"t_[0-9a-f]+")   # a card id as a file name means nothing
 RIDES_CONFIG = "rides_file"
 RIDE_KINDS_CONFIG = "ride_kinds"
 RIDE_KINDS = ("biking_stationary", "rehit", "ride")   # "ride": limitless-import-fit (CAROL FIT exports)
+ACTIVITY_STRENGTH = "strength_training"               # a finished Form app workout (limitless/form/export.py)
 SLEEP_CONFIG = "sleep_file"
 PRESLEEP_HR_CONFIG = "presleep_hr_file"
 IDEA_LEDGER_ENV = "LIMITLESS_IDEA_LEDGER"
@@ -439,14 +441,23 @@ class StateReader:
         local date) is skipped, and so is a second row with the same start instant and source (the first
         in file order is kept). Other fields (heart rate, power, ...) are never read. [] when no file is
         configured, it is missing or unreadable; never raises."""
+        kinds = config(env, home).get(RIDE_KINDS_CONFIG)
+        kinds = {k for k in kinds if isinstance(k, str) and k.strip()} if isinstance(kinds, list) else set()
+        return self._session_rows(kinds or set(RIDE_KINDS), today, env, home)
+
+    def activity_rows(self, today: Optional[date] = None, env: Optional[Mapping[str, str]] = None,
+                      home: Optional[Path] = None) -> list:
+        """Every valid exercise session in the rides file, whatever its ``kind`` (rides, and the strength
+        workouts the Form app writes with kind ACTIVITY_STRENGTH), same row shape and rules as ride_rows."""
+        return self._session_rows(None, today, env, home)
+
+    def _session_rows(self, kinds: Optional[set], today: Optional[date], env: Optional[Mapping[str, str]],
+                      home: Optional[Path]) -> list:
+        """The rides file's valid session rows; ``kinds`` None keeps every non-empty kind."""
         try:
             today = date.today() if today is None else today
             if not isinstance(today, date):
                 return []
-            cfg = config(env, home)
-            kinds = cfg.get(RIDE_KINDS_CONFIG)
-            kinds = {k for k in kinds if isinstance(k, str) and k.strip()} if isinstance(kinds, list) else set()
-            kinds = kinds or set(RIDE_KINDS)
             p = self.rides_file(env, home)
             if p is None:
                 return []
@@ -457,7 +468,7 @@ class StateReader:
         for r in rows:
             try:
                 start, dur, kind, source = r.get("start"), r.get("duration_s"), r.get("kind"), r.get("source")
-                if not isinstance(kind, str) or kind not in kinds:
+                if not isinstance(kind, str) or not kind.strip() or (kinds is not None and kind not in kinds):
                     continue
                 if not isinstance(source, str) or not source.strip() or not isinstance(start, str):
                     continue

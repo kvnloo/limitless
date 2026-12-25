@@ -39,8 +39,11 @@ Read in order; the first rule whose conditions all hold wins; no match is `NO_SU
 | 3 | `focus-block` | focus_block is in a block | NO_SUGGESTION |
 | 4 | `focused-mode` | mode is focused | NO_SUGGESTION |
 | 5 | `peak-ask` | post_wake_peak is open and peak_ask is waiting | decide the one waiting ask |
-| 6 | `anki-trough` | window is trough and anki is set | a short Anki review |
-| 7 | `habit-checkin` | habit_week is running and habit_today is unlogged | answer today's habit check-in |
+| 6 | `priority-hold` | the candidate's priority is above the first unresolved priority | NO_SUGGESTION |
+| 7 | `meal-request` | explicit meal request, awake, quiet inactive, between blocks, and a known awake window before wind-down | consider one meal (see [meal picker](meal-pick.md)) |
+| 8 | `anki-trough` | window is trough and anki is set | a short Anki review |
+| 9 | `palace-trough` | window is trough, Anki is not set, and a palace link is set | a short memory palace walk |
+| 10 | `habit-checkin` | habit_week is running and habit_today is unlogged | answer today's habit check-in |
 | - | `nothing-fits` | nothing above | NO_SUGGESTION |
 
 Every rule is an event or a state, never a clock time. `peak-ask` keeps the decision window's one decision
