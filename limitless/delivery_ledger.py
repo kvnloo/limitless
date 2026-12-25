@@ -190,7 +190,8 @@ def _fold(conn, carrier_id: int, ids: tuple) -> None:
     for row_id in ids:
         cur = conn.execute("UPDATE delivery SET state = 'folded', carrier_id = ? WHERE id = ? AND state = 'held'",
                            (carrier_id, row_id))
-        assert cur.rowcount == 1, "_fold must run inside the BEGIN IMMEDIATE that read these rows"
+        if cur.rowcount != 1:
+            raise RuntimeError("_fold must run inside the BEGIN IMMEDIATE that read these rows")
 
 
 def used(conn, target: str, day_start: float) -> int:

@@ -214,6 +214,11 @@ class Digest(unittest.TestCase):
         cap_id = self.cap_hold("t", NOW - H)
         self.assertEqual([r["id"] for r in dl.due_held(self.db, NOW)], [cap_id])
 
+    def test_folding_a_row_that_is_no_longer_held_raises(self):   # murtazox04, #211: also under python -O
+        carrier = self.carrier()
+        with self.assertRaises(RuntimeError):
+            dl._fold(self.db, carrier.id, (carrier.id,))
+
     def test_a_rolled_back_fold_leaves_every_row_held(self):
         ids = [self.cap_hold("t", NOW - H)]
         with self.assertRaises(ValueError):
