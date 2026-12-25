@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "sleep-regularity",
+  "version": "0.1.0",
+  "description": "A declarative health recipe for Limitless: whether sleep times held steady over the last week. No code, no network; Limitless runs it through a NOOP sleep grant.",
+  "author": {"name": "kvnloo"},
+  "repository": "https://github.com/kvnloo/limitless",
+  "license": "MIT",
+  "keywords": ["health", "sleep", "limitless", "recipe"]
+}
