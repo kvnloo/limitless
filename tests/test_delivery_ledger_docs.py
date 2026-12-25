@@ -14,21 +14,21 @@ class Docs(unittest.TestCase):
 
     def test_the_doc_has_its_sections(self):
         heads = re.findall(r"^## (.+)$", DOC.read_text(), re.M)
-        for want in ("Schema", "States and moves", "The budget", "Held rows", "Bypass", "Open questions for review"):
+        for want in ("Schema", "States and moves", "The budget", "Held rows", "Bypass", "Review decisions", "Open questions for review"):
             self.assertIn(want, heads)
 
     def test_the_doc_says_the_rules(self):
         want = ("CREATE TABLE", "CREATE INDEX", "(target, state, created_at)", "BEGIN IMMEDIATE",
                 "WHERE id = ? AND state = ?", "state IN ('queued', 'sent', 'unknown')", "IllegalTransition",
                 "never a rolling 24 h", "reserved last token", "frees its slot", "never replayed",
-                "never deleted", "Nothing is wired yet", "platform:chat_id:thread_id")
+                "never deleted", "folded", "carrier_id", "murtazox04", "Nothing is wired yet", "platform:chat_id:thread_id")
         text = self.text()
         for w in want:
             self.assertIn(w, text)
 
     def test_the_doc_names_every_move(self):
         text = self.text()
-        for call in ("reserve", "mark_sent", "mark_unknown", "mark_failed", "release", "due_held", "expire_old"):
+        for call in ("reserve", "mark_sent", "mark_unknown", "mark_failed", "release", "due_held", "expire_old", "flush_held"):
             self.assertIn(f"`{call}", text)
 
     def test_bypass_lists_who_may_use_it(self):
@@ -55,7 +55,7 @@ class Docs(unittest.TestCase):
             self.assertIn(w, cut)
 
     def test_the_open_questions_ask_at_least_these(self):
-        qs = DOC.read_text().split("## Open questions for review", 1)[1]
+        qs = DOC.read_text().split("## Review decisions", 1)[1]
         for q in ("Digest body cap", "Max hold age default", "What a bypass counts against"):
             self.assertIn(q, qs)
 

@@ -53,7 +53,7 @@ class Schema(LedgerCase):
     def test_one_table_with_the_agreed_columns(self):
         cols = [r[1] for r in self.db.execute("PRAGMA table_info(delivery)")]
         self.assertEqual(cols, ["id", "target", "job_id", "dedup_key", "window_class", "state", "reason", "body",
-                                "created_at", "release_after", "sent_at", "reserved_at"])
+                                "created_at", "release_after", "sent_at", "reserved_at", "carrier_id"])
         tables = [r[0] for r in self.db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
         self.assertEqual(tables, ["delivery"])
 
@@ -106,12 +106,12 @@ class Reserve(LedgerCase):
 
     def test_the_callers_quiet_or_sleep_hold_is_kept_and_takes_no_slot(self):
         for why in ("quiet", "sleep"):
-            r = dl.reserve(self.db, T, "b", day_start=DAY, now=NOW, hold=why)
+            r = dl.reserve(self.db, T, "b", day_start=DAY, now=NOW, hold=why, release_after=NOW + H)
             self.assertEqual((r.state, r.reason), ("held", why))
         self.assertEqual(dl.used(self.db, T, DAY), 0)
 
     def test_bad_arguments_raise(self):
-        for kw in ({"window_class": "wind_down"}, {"hold": "cap"}, {"cap": 0}, {"day_start": NOW + 1}):
+        for kw in ({"window_class": "bogus"}, {"hold": "cap"}, {"cap": 0}, {"day_start": NOW + 1}):
             args = {"day_start": DAY, "now": NOW, **kw}
             with self.assertRaises(ValueError):
                 dl.reserve(self.db, T, "b", **args)
@@ -212,7 +212,7 @@ class Moves(LedgerCase):
                      lambda: dl.release(self.db, i, day_start=DAY, now=NOW, cap=1)):
             with self.assertRaises(dl.IllegalTransition):
                 move()
-        self.assertEqual(dl.due_held(self.db, NOW + 365 * 24 * H), [])
+        self.assertNotIn(i, [r["id"] for r in dl.due_held(self.db, NOW + 365 * 24 * H)])   # the cap hold "c" is due; the unknown row is not
 
     def test_unknown_then_a_confirmed_delivery_is_sent_and_keeps_its_slot(self):
         i = self.queued(window_class="peak", cap=2)
@@ -239,11 +239,11 @@ class Moves(LedgerCase):
     def test_illegal_moves_raise_and_change_nothing(self):
         sent = self.queued()
         dl.mark_sent(self.db, sent, NOW)
-        held = dl.reserve(self.db, T, "h", day_start=DAY, now=NOW, hold="quiet").id
+        held = dl.reserve(self.db, T, "h", day_start=DAY, now=NOW, hold="quiet", release_after=NOW + H).id
         unknown = self.queued()
         dl.mark_unknown(self.db, unknown)
-        expired = dl.reserve(self.db, T, "x", day_start=YESTERDAY, now=NOW - 13 * H, hold="sleep").id
-        dl.expire_old(self.db, NOW, 12 * H)
+        expired = dl.reserve(self.db, T, "x", day_start=YESTERDAY, now=NOW - 13 * H, hold="sleep", release_after=NOW + H).id
+        dl.expire_old(self.db, DAY)
         before = [dict(r) for r in self.db.execute("SELECT * FROM delivery ORDER BY id")]
         for move in (lambda: dl.mark_sent(self.db, sent, NOW), lambda: dl.mark_failed(self.db, sent),
                      lambda: dl.mark_unknown(self.db, sent), lambda: dl.mark_sent(self.db, held, NOW),
@@ -280,7 +280,7 @@ class Dedup(LedgerCase):
 
     def test_dedup_comes_before_the_callers_hold_and_bypass(self):
         dl.reserve(self.db, T, "a", day_start=DAY, now=NOW, dedup_key="k")
-        r = dl.reserve(self.db, T, "a", day_start=DAY, now=NOW, dedup_key="k", hold="sleep", window_class="bypass")
+        r = dl.reserve(self.db, T, "a", day_start=DAY, now=NOW, dedup_key="k", hold="sleep", release_after=NOW + H, window_class="bypass")
         self.assertEqual(r.reason, "dedup")
 
     def test_another_key_target_or_day_is_not_a_duplicate(self):
@@ -295,12 +295,11 @@ class Release(LedgerCase):
     def test_due_held_lists_rows_whose_release_after_passed_oldest_first(self):
         late = dl.reserve(self.db, T, "late", day_start=DAY, now=NOW, hold="sleep", release_after=NOW + 2 * H).id
         early = dl.reserve(self.db, T, "early", day_start=DAY, now=NOW - H, hold="quiet", release_after=NOW + H).id
-        dl.reserve(self.db, T, "no time", day_start=DAY, now=NOW, hold="sleep")
         self.assertEqual(dl.due_held(self.db, NOW), [])
         self.assertEqual([r["id"] for r in dl.due_held(self.db, NOW + 3 * H)], [early, late])
 
     def test_release_queues_when_a_slot_is_free_else_stays_held_as_cap(self):
-        h = dl.reserve(self.db, T, "h", day_start=DAY, now=NOW, cap=1, window_class="peak", hold="sleep").id
+        h = dl.reserve(self.db, T, "h", day_start=DAY, now=NOW, cap=1, window_class="peak", hold="sleep", release_after=NOW + H).id
         q = dl.reserve(self.db, T, "q", day_start=DAY, now=NOW, cap=1, window_class="peak").id
         self.assertEqual(dl.release(self.db, h, day_start=DAY, now=NOW + 1, cap=1),
                          dl.Reservation(h, "held", "cap"))
@@ -310,7 +309,7 @@ class Release(LedgerCase):
         self.assertEqual(self.row(h)["reserved_at"], NOW + 2)
 
     def test_a_row_held_yesterday_counts_on_the_day_it_is_released(self):
-        h = dl.reserve(self.db, T, "h", day_start=DAY - 24 * H, now=DAY - H, hold="sleep").id
+        h = dl.reserve(self.db, T, "h", day_start=DAY - 24 * H, now=DAY - H, hold="sleep", release_after=NOW + H).id
         dl.release(self.db, h, day_start=DAY, now=NOW)
         self.assertEqual(dl.used(self.db, T, DAY), 1)
 
@@ -333,23 +332,23 @@ class Release(LedgerCase):
 # --- stage expire
 class Expire(LedgerCase):
     def test_old_held_rows_expire_counted_and_never_deleted(self):
-        old = [dl.reserve(self.db, T, f"old {i}", day_start=YESTERDAY, now=NOW - 13 * H, hold="sleep").id
+        old = [dl.reserve(self.db, T, f"old {i}", day_start=YESTERDAY, now=NOW - 13 * H, hold="sleep", release_after=NOW + H).id
                for i in range(3)]
-        new = dl.reserve(self.db, T, "new", day_start=DAY, now=NOW - H, hold="sleep").id
+        new = dl.reserve(self.db, T, "new", day_start=DAY, now=NOW - H, hold="sleep", release_after=NOW + H).id
         sent = dl.reserve(self.db, T, "sent", day_start=YESTERDAY, now=NOW - 13 * H).id
         dl.mark_sent(self.db, sent, NOW - 13 * H)
         total = self.db.execute("SELECT COUNT(*) FROM delivery").fetchone()[0]
-        self.assertEqual(dl.expire_old(self.db, NOW, 12 * H), 3)
+        self.assertEqual(dl.expire_old(self.db, DAY), 3)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM delivery").fetchone()[0], total)
         self.assertEqual([self.row(i)["state"] for i in old], ["expired"] * 3)
         self.assertEqual((self.row(new)["state"], self.row(sent)["state"]), ("held", "sent"))
-        self.assertEqual(dl.expire_old(self.db, NOW, 12 * H), 0)   # counted once
+        self.assertEqual(dl.expire_old(self.db, DAY), 0)   # counted once
         self.assertEqual([r["body"] for r in self.db.execute("SELECT body FROM delivery WHERE state = 'expired'")],
                          ["old 0", "old 1", "old 2"])
 
     def test_an_expired_row_cannot_move_again(self):
-        i = dl.reserve(self.db, T, "x", day_start=YESTERDAY, now=NOW - 13 * H, hold="quiet").id
-        dl.expire_old(self.db, NOW, 12 * H)
+        i = dl.reserve(self.db, T, "x", day_start=YESTERDAY, now=NOW - 13 * H, hold="quiet", release_after=NOW + H).id
+        dl.expire_old(self.db, DAY)
         with self.assertRaises(dl.IllegalTransition):
             dl.release(self.db, i, day_start=DAY, now=NOW)
         self.assertEqual(dl.due_held(self.db, NOW + 365 * 24 * H), [])

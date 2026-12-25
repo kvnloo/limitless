@@ -67,7 +67,7 @@ class Stale(unittest.TestCase):
     def test_only_queued_rows_move_and_a_second_pass_moves_nothing(self):
         sent, held = self.q(NOW - AFTER - 9), None
         dl.mark_sent(self.db, sent, NOW - AFTER - 8)
-        held = dl.reserve(self.db, T, "synthetic", day_start=DAY, now=NOW - AFTER - 7, hold="sleep").id
+        held = dl.reserve(self.db, T, "synthetic", day_start=DAY, now=NOW - AFTER - 7, hold="sleep", release_after=NOW + H).id
         self.q(NOW - AFTER - 1)
         self.assertEqual(dl.name_stale_unknown(self.db, NOW, AFTER), 1)
         self.assertEqual(dl.name_stale_unknown(self.db, NOW, AFTER), 0)
