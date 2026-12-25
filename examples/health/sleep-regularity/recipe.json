@@ -1,0 +1,7 @@
+{
+  "v": 0,
+  "title": "Sleep regularity",
+  "input": {"category": "sleep", "series": "sleep_times", "days": 7},
+  "compute": "regularity",
+  "claim": {"rung": "association", "cite": "Phillips and colleagues, Scientific Reports: irregular sleep and wake patterns were associated with poorer academic performance"}
+}

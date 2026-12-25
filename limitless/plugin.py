@@ -25,8 +25,8 @@ import time
 from datetime import date
 from typing import Callable
 
-from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, feynman, focus_safe, jobs,
-               jobs_runner, meal, meal_intake, missed_brief,
+from . import (autonomy, bedtime, capture, card, card_view, catchup, coach_skill, explain_back, feynman, focus_safe,
+               health_shelf, jobs, jobs_runner, meal, meal_intake, missed_brief,
                hook_scope, labeler, modes, night_queue, predict_hooks, predict_prepare, predict_push, predict_ripple,
                predict_sanity, predict_store,
                prompt_rules, result_tier, schedule_cards, scorecard, stop_rule, tier_audit, tool_only,
@@ -990,6 +990,8 @@ def register(ctx) -> None:
     for name, (schema, fn, emoji) in TOOLS.items():
         ctx.register_tool(name=name, toolset=TOOLSET, schema=schema, handler=_handler(fn, name),
                           description=schema["description"], emoji=emoji)
+    # installed health recipe packages run through the NOOP grant; the card goes to the person (health_shelf.py)
+    health_shelf.register(ctx)
     # /limitless mode brainstorm|pm|copilot|focused|off (attention modes: presentation only, modes.py);
     # a host without the slash-command API gets everything else
     if callable(getattr(ctx, "register_command", None)):
