@@ -26,11 +26,11 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
-from . import health_card, health_manifest, recipe
+from . import health_card, health_manifest, recipe, tier_audit
 
 TOOL = "limitless_health_run"
 SERVER = "noop"
-SOURCE = "NOOP sleep, last week"
+SOURCE = "NOOP sleep, recent nights"   # a recipe reads one to two weeks
 NO_GRANT = "NOT RECORDING: no sleep grant"
 UNREACHABLE = "NOT RECORDING: NOOP is not reachable"
 NO_PACKAGE = "NOT RECORDING: no health package is installed and enabled"
@@ -197,6 +197,7 @@ def register(ctx, plugins_dir: Callable[[], Path] = lambda: _hermes_home() / "pl
             if out["status"] != recipe.COMPLETED:
                 return json.dumps({"package": pkg.id, "status": out["status"], "reason": out["reason"]})
             spec = out["card"]["spec"]
+            tier_audit.gate(f"tool:{TOOL}", spec["label"], opt_in=False)   # one row; validate already refused digits
             return json.dumps({"package": pkg.id, "status": out["status"], "result": spec["label"],
                                "truth": spec["truth"]["words"], "card": post(out["card"]["hermes_card"]),
                                "text": out["card"]["text_fallback"]}, ensure_ascii=False)

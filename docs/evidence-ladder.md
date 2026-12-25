@@ -76,13 +76,16 @@ a rung is for a claim, so without an answer there is no rung and no card. This i
 then a `reason`) with a word in front. A missing grant is unavailable, not disabled, because NOOP answers the same
 way whether it was never given, revoked or expired.
 
-Sleep times that contradict themselves (repeated or disordered dates, a length that does not match the clock times,
-unusable rows, the wrong days, every night identical) are unavailable. So is a night slept in two blocks of three
-hours or more, which NOOP sends as two rows on one date. Sleep times that are whole but doubtful are
-completed with a caveat: "some nights missing", "some times repeat exactly", "one jump, as after travel or a clock
-change", "one night decides it". `python3 -I tests/recipe_faults.py` breaks synthetic nights one way at a time and
-prints what the recipe did. NOOP sends clock times without a UTC offset, so some time zone shifts cannot be told from
-a change of habit; `tests/test_recipe_faults.py` lists every fault that can still pass without a word.
+Sleep times that contradict themselves (overlapping or disordered nights, a length that does not match the clock
+times, unusable rows, the wrong days, every night identical) are unavailable. Sleep times that are whole but doubtful
+are completed with a caveat: "some nights missing", "two sleeps on one day", "some times repeat exactly", "one jump, as
+after travel or a clock change", "one night decides it". NOOP sends every sleep of three hours or more; two on one date
+count as one night when the time between them is shorter than both, else the longer one is the night.
+
+`python3 -I tests/recipe_faults.py` breaks synthetic nights one way at a time and prints what the recipe did. NOOP sends
+clock times without a UTC offset, so some time zone shifts cannot be told from a change of habit;
+`tests/test_recipe_faults.py` lists which of its faults can still pass without a word. Bed and wake times that are
+wrong but plausible (a wake the strap missed, another person's nights) cannot be told either.
 
 ## Example
 

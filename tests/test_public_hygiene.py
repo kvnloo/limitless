@@ -23,15 +23,18 @@ def tracked():
     return [ROOT / p for p in out if p != "tests/test_public_hygiene.py"]
 
 
-# Build/deploy config and health-package manifests by exact file name; only the public recipe seed has a
-# path-specific exception. Any other .json outside fixtures counts as data.
-CONFIG_JSON = {"package.json", "vercel.json", "app.json", "tsconfig.json",   # app.json: Expo app config
-               "plugin.json", "health.json", "recipe.json"}
+# Build/deploy config by exact file name; only the public recipe seed and the example health packages have
+# path-specific exceptions: anywhere else a health.json could be somebody's health data.
+CONFIG_JSON = {"package.json", "vercel.json", "app.json", "tsconfig.json"}   # app.json: Expo app config
 PUBLIC_RECIPE_SEED = Path("limitless/meal_recipes.json")
+EXAMPLE_PACKAGES = Path("examples/health")
+PACKAGE_JSON = {"plugin.json", "health.json", "recipe.json"}
 
 
 def is_data_file(rel):
     if rel.name in CONFIG_JSON or rel == PUBLIC_RECIPE_SEED:
+        return False
+    if rel.name in PACKAGE_JSON and rel.parent.parent == EXAMPLE_PACKAGES:
         return False
     return (rel.suffix in {".db", ".sqlite", ".sqlite3", ".csv"}
             or (rel.suffix in {".jsonl", ".json"} and "fixtures" not in rel.parts))
@@ -57,7 +60,8 @@ class PublicHygiene(unittest.TestCase):
 
     def test_other_json_outside_fixtures_is_data(self):
         for rel in ("site/state.json", "site/package-lock.json", "data/vercel.jsonl", "x.csv",
-                    "data/meal_recipes.json", "limitless/meal_history.json"):
+                    "data/meal_recipes.json", "limitless/meal_history.json", "health.json", "state/health.json",
+                    "limitless/recipe.json", "examples/health/sleep-regularity/sleep.json"):
             self.assertTrue(is_data_file(Path(rel)), rel)
         self.assertFalse(is_data_file(Path("tests/fixtures/state.json")))
         self.assertFalse(is_data_file(PUBLIC_RECIPE_SEED))

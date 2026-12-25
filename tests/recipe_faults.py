@@ -148,6 +148,10 @@ FAULTS = {
         "every night the same times": lambda rows, g: [{**rows[0], "wakeDay": r["wakeDay"]} for r in rows],
         "every bedtime the same": lambda rows, g: [_row(e.replace(hour=0, minute=0) - timedelta(minutes=50), e)
                                                    for _, e in map(_ends, rows)],
+        "two nights taking turns": lambda rows, g: [{**rows[i % 2], "wakeDay": r["wakeDay"]}
+                                                    for i, r in enumerate(rows)],
+        "the last three nights filled with the first three": lambda rows, g: rows[:-3] + [
+            {**a, "wakeDay": b["wakeDay"]} for a, b in zip(rows[:3], rows[-3:])],
         "stuck for the last three nights": lambda rows, g: rows[:-3] + [
             {**rows[-3], "wakeDay": r["wakeDay"]} for r in rows[-3:]],
     },

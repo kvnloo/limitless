@@ -110,12 +110,53 @@ class Run(unittest.TestCase):
         rows[3]["durationMin"], rows[4]["durationMin"] = STEADY[3]["durationMin"] + 60, STEADY[4]["durationMin"] + 60
         self.assertEqual(recipe.run(self.r, reply(rows), TODAY)["reason"], recipe.BAD_LENGTH)
 
-    def test_a_night_in_two_long_blocks_is_no_answer_not_a_guess(self):
+    def on_one_date(self, *blocks):
+        rows = [{**STEADY[3], "bed": b, "wake": w, "durationMin": m} for b, w, m in blocks]
+        return recipe.run(self.r, reply(STEADY[:3] + rows + STEADY[4:]), TODAY)
+
+    def test_two_sleeps_on_one_date_are_one_night_with_a_caveat(self):
         # NOOP lists every block of three hours or more, so both carry the same wakeDay
-        first = {**STEADY[3], "bed": "22:00", "wake": "01:30", "durationMin": 210}
-        second = {**STEADY[3], "bed": "03:00", "wake": "07:00", "durationMin": 240}
-        got = recipe.run(self.r, reply(STEADY[:3] + [first, second] + STEADY[4:]), TODAY)
-        self.assertEqual(got, {"status": "unavailable", "reason": recipe.BAD_DATES})
+        for name, blocks in (("awake in the middle", [("23:00", "02:30", 210), ("03:20", "07:10", 230)]),
+                             ("a long nap after the night", [("23:15", "07:00", 465), ("13:00", "16:20", 200)])):
+            with self.subTest(name):
+                self.assertEqual(self.on_one_date(*blocks), {"status": "completed", "band": "steady",
+                                                             "label": f"sleep times steady; {recipe.SPLIT}"})
+
+    def test_one_night_sent_twice_is_no_answer(self):
+        for name, blocks in (("the same row", [("23:15", "07:00", 465)] * 2),
+                             ("overlapping", [("23:15", "07:00", 465), ("02:00", "08:00", 360)]),
+                             ("moved nine hours", [("23:15", "07:00", 465), ("08:15", "16:00", 465)])):
+            with self.subTest(name):
+                self.assertEqual(self.on_one_date(*blocks), {"status": "unavailable", "reason": recipe.BAD_DATES})
+
+    def test_a_wrong_length_counts_on_either_block(self):
+        for blocks in ([("23:00", "02:30", 290), ("03:20", "07:10", 230)],
+                       [("23:15", "07:00", 465), ("13:00", "16:20", 290)]):
+            self.assertEqual(self.on_one_date(*blocks), {"status": "unavailable", "reason": recipe.BAD_LENGTH})
+
+    def test_two_halves_of_one_length_can_be_chance(self):
+        # one night in equal halves is refused as a copy; beside a night in unequal halves it is a habit, not a copy
+        def halves(row, *blocks):
+            return [{**row, "bed": b, "wake": w, "durationMin": m} for b, w, m in blocks]
+        equal = halves(STEADY[1], ("23:00", "02:30", 210), ("03:20", "06:50", 210))
+        unequal = halves(STEADY[4], ("23:00", "02:30", 210), ("03:20", "07:10", 230))
+        got = recipe.run(self.r, reply([STEADY[0], *equal, *STEADY[2:4], *unequal, *STEADY[5:]]), TODAY)
+        self.assertEqual((got["status"], got.get("band")), ("completed", "steady"))
+
+    def test_times_that_repeat_on_nights_apart_are_a_caveat(self):
+        def label(order):
+            rows = [{**STEADY[j], "wakeDay": STEADY[i]["wakeDay"]} for i, j in enumerate(order)]
+            return recipe.run(self.r, reply(rows), TODAY)["label"]
+        self.assertIn(recipe.REPEATS, label([0, 1, 2, 3, 0, 1, 2]))      # a gap filled with earlier nights
+        self.assertIn(recipe.REPEATS, label([0, 1, 0, 1, 0, 1, 0]))      # a schedule, not nights
+        self.assertNotIn(recipe.REPEATS, label([0, 1, 2, 3, 0, 5, 6]))   # one pair can be chance
+        self.assertIn(recipe.REPEATS, label([0, 1, 2, 2, 4, 5, 6]))      # unless it is two nights running
+
+    def test_one_wake_time_all_week_is_a_caveat(self):
+        beds = ["23:10", "23:05", "23:20", "23:00", "23:15", "22:55", "23:25"]   # all different: no pair repeats
+        rows = [{**r, "bed": b, "wake": "07:00", "durationMin": 480 - (int(b[:2]) * 60 + int(b[3:]) - 1380)}
+                for r, b in zip(STEADY, beds)]
+        self.assertEqual(recipe.run(self.r, reply(rows), TODAY)["label"], f"sleep times steady; {recipe.REPEATS}")
 
     def test_seconds_cut_from_the_clock_times_do_not_count_as_a_mismatch(self):
         for off, status in ((1, "completed"), (-1, "completed"), (2, "unavailable")):
@@ -128,7 +169,7 @@ class Run(unittest.TestCase):
         for words in recipe.REASONS + recipe.CAVEATS:
             self.assertRegex(words, r"^[^0-9;]*$")
         for last in (recipe.JUMP, recipe.ONE_NIGHT):
-            label = "; ".join([max(recipe.BANDS.values(), key=len), recipe.MISSING, recipe.REPEATS, last])
+            label = "; ".join([max(recipe.BANDS.values(), key=len), recipe.MISSING, recipe.SPLIT, recipe.REPEATS, last])
             self.assertLessEqual(len(label), health_card._LIMIT["label"])
 
 

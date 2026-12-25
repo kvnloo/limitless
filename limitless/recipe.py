@@ -13,7 +13,7 @@ did not hand it. ``run`` maps NOOP's sleep reply to a band word and never raises
 Its ``status`` is one of three words: ``completed`` (a band and a label), ``unavailable`` (it is on, but this
 input gives no answer) or ``disabled`` (the owner has it off; only the shelf says that). Anything but completed
 carries a plain ``reason`` and no band, so there is no card and no truth label: a rung is for a claim, and
-nothing was claimed. Broken input is unavailable, and doubtful input is a caveat in the label, never silence.
+nothing was claimed. Input that contradicts itself is unavailable; whole but doubtful input is a caveat in the label.
 ``truth_label`` is the rung a card may show: the lower of the manifest's and the recipe's claim, capped at
 association for every package nobody has reviewed (all of them, in v0).
 """
@@ -38,17 +38,18 @@ STATUSES = COMPLETED, UNAVAILABLE, DISABLED = "completed", "unavailable", "disab
 NO_NIGHTS = "NOOP sent no nightly sleep times"
 NOT_NOW = "the sleep times are not from the days asked for"
 UNUSABLE = "some nights have no usable sleep times"
-BAD_DATES = "the dates of the nights repeat or are out of order"
+BAD_DATES = "the nights repeat, overlap or are out of order"
 BAD_LENGTH = "bed and wake times do not match the length of the night"
 STUCK = "every night has the very same times, as a stuck reading would"
 TOO_FEW = "too few nights with sleep times"
 UNREADABLE = "the sleep times could not be read"
 REASONS = (NO_NIGHTS, NOT_NOW, UNUSABLE, BAD_DATES, BAD_LENGTH, STUCK, TOO_FEW, UNREADABLE)
 MISSING = "some nights missing"
+SPLIT = "two sleeps on one day"
 REPEATS = "some times repeat exactly"
 JUMP = "one jump, as after travel or a clock change"
 ONE_NIGHT = "one night decides it"
-CAVEATS = (MISSING, REPEATS, JUMP, ONE_NIGHT)   # the last two never come together, so a label fits health_card's limit
+CAVEATS = (MISSING, SPLIT, REPEATS, JUMP, ONE_NIGHT)   # the last two never come together: a label fits the card
 _FORBIDDEN = re.compile(r"^\s*(net|fs|tool|exec|env|http|https|file)\s*[.:]|://|[/\\]|\.\.", re.IGNORECASE)
 _KEYS = {"v", "title", "input", "compute", "claim"}
 
@@ -153,10 +154,32 @@ def _pattern(nights: list, need: int = regularity.MIN_NIGHTS) -> Optional[str]:
                                   for a, b, _ in nights], need, timezone.utc)["wearable"]["pattern"]
 
 
+def _one_a_date(sleeps: list) -> list:
+    """One night a date. NOOP sends every sleep of three hours or more under the date it ended on. Two sleeps with less
+    time between them than either lasted are one night with a wake in it; otherwise the longer one is the night. Raises
+    _Unavailable when sleeps overlap or run backwards, or when every such pair lasts the same (nights sent twice)."""
+    if any(b[0] < a[1] for a, b in zip(sleeps, sleeps[1:])):
+        raise _Unavailable(BAD_DATES)
+    nights, same = [], []
+    for n in sleeps:
+        p = nights[-1] if nights else None
+        if p is None or n[1].date() != p[1].date():
+            nights.append(n)
+            continue
+        was, now = p[1] - p[0], n[1] - n[0]
+        same.append(was == now)
+        if n[0] - p[1] < min(was, now):
+            nights[-1] = (p[0], *n[1:])
+        elif now > was:
+            nights[-1] = n
+    if same and all(same):
+        raise _Unavailable(BAD_DATES)
+    return nights
+
+
 def _read(data: Any, days: int, today: date) -> tuple:
-    """NOOP's sleep_summary reply -> (band, caveats). Raises _Unavailable unless each date comes once, oldest
-    first, inside ``window``, with a length that matches the clock times. NOOP sends a night slept in two blocks of
-    three hours or more as two rows on one date; which one is the night is not ours to guess, so that is no answer."""
+    """NOOP's sleep_summary reply -> (band, caveats). Raises _Unavailable unless the sleeps come oldest first, inside
+    ``window``, each with a length that matches its clock times."""
     rows = data.get("sessions") if isinstance(data, dict) else None
     if not isinstance(rows, list):
         raise _Unavailable(NO_NIGHTS)
@@ -164,17 +187,16 @@ def _read(data: Any, days: int, today: date) -> tuple:
     last = _date(window.get("to")) if isinstance(window, dict) else None
     if last is None or abs((last - today).days) > 1:      # the phone may be a time zone away from this host
         raise _Unavailable(NOT_NOW)
-    nights = [n for n in map(_night, rows) if n is not None]
-    if len(nights) < len(rows):
+    sleeps = [n for n in map(_night, rows) if n is not None]
+    if len(sleeps) < len(rows):
         raise _Unavailable(UNUSABLE)
+    nights = _one_a_date(sleeps)
     dates = [end.date() for _, end, _ in nights]
-    if any(b <= a for a, b in zip(dates, dates[1:])):
-        raise _Unavailable(BAD_DATES)
     if dates and not last - timedelta(days=days) < dates[0] <= dates[-1] <= last:
         raise _Unavailable(NOT_NOW)
     # NOOP cuts clock times to the minute and rounds the length, so they agree to a minute. Daylight saving makes
     # one night in a window differ by an hour.
-    off = [gap for _, _, gap in nights if gap > 1]
+    off = [gap for _, _, gap in sleeps if gap > 1]
     clock_change = len(off) == 1 and abs(off[0] - 60) <= 1
     if off and not clock_change:
         raise _Unavailable(BAD_LENGTH)
@@ -185,11 +207,14 @@ def _read(data: Any, days: int, today: date) -> tuple:
     beds, wakes = zip(*times)
     if len(set(times)) == 1:
         raise _Unavailable(STUCK)
-    repeats = len(set(beds)) == 1 or len(set(wakes)) == 1 or any(a == b for a, b in zip(times, times[1:]))
+    # the same times two nights running, or twice anywhere: one pair further apart can be chance
+    repeats = len(set(beds)) == 1 or len(set(wakes)) == 1 or any(a == b for a, b in zip(times, times[1:])) or \
+        len(times) - len(set(times)) > 1
     jump = clock_change or _jumps(nights)
     one_night = not jump and any(_pattern(nights[:i] + nights[i + 1:], len(nights) - 1) != band
                                  for i in range(len(nights)))
-    found = {MISSING: len(nights) < days, REPEATS: repeats, JUMP: jump, ONE_NIGHT: one_night}
+    found = {MISSING: len(nights) < days, SPLIT: len(nights) < len(sleeps), REPEATS: repeats, JUMP: jump,
+             ONE_NIGHT: one_night}
     return band, [c for c in CAVEATS if found[c]]
 
 

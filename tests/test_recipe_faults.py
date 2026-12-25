@@ -1,8 +1,8 @@
-"""No broken input passes a health recipe in silence (kvnloo/limitless#184): recipe_faults.py breaks a clean synthetic
+"""What a health recipe does with broken input (kvnloo/limitless#184): recipe_faults.py breaks a clean synthetic
 reply one way at a time and the recipe must raise, abstain (unavailable) or warn (a caveat in the label).
 
-SILENT lists what still gets through and why. It is exact: a fault that becomes silent fails here, and so does one
-that stops being silent while it is still listed.
+SILENT lists which of those faults still get through and why; a fault the harness does not have is not covered. It is
+exact: a fault that becomes silent fails here, and so does one that stops being silent while it is still listed.
 """
 import hermetic_env  # noqa: F401  (first import: isolates HOME, see tests/hermetic_env.py)
 import os

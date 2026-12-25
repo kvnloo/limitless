@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -131,6 +132,25 @@ class Tool(unittest.TestCase):
         got = self.call()
         self.assertEqual(got["result"], f"sleep times steady; {recipe.MISSING}")
         self.assertIn(recipe.MISSING, got["text"])
+
+    def test_a_label_the_model_reads_leaves_one_audit_row(self):
+        # docs/privacy-tiers.md: each tool result that carries a T1 label writes one line, never the label itself
+        log = self.plugins / "audit.jsonl"
+        with mock.patch.dict(os.environ, {"LIMITLESS_AUDIT": str(log)}):
+            self.call()
+            self.host.call_mcp = noop(error="hidden")
+            self.call()   # no label, no row
+        row, = map(json.loads, log.read_text().splitlines())
+        self.assertEqual((row["hook"], row["tier"], row["blocked"]), (f"tool:{shelf.TOOL}", "T1", False))
+        self.assertNotIn("steady", log.read_text())
+
+    def test_the_card_does_not_call_two_weeks_last_week(self):
+        path = self.plugins / "sleep-regularity" / "recipe.json"
+        r = json.loads(path.read_text())
+        path.write_text(json.dumps({**r, "input": {**r["input"], "days": 14}}))
+        got = self.call()
+        self.assertEqual(got["status"], "completed")
+        self.assertNotIn("last week", got["text"])
 
     def test_disabled_is_the_owner_having_it_off(self):
         self.assertEqual(self.call(package="other"),
