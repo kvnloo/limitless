@@ -6,20 +6,23 @@ data for it:
 
     packages(plugins_dir, enabled)  -> [Package]   valid, enabled recipe packages (health_manifest + recipe)
     rejected(plugins_dir, enabled)  -> {id: [reason]}
-    run(pkg, call_mcp, server)      -> {"card": {spec, text_fallback, hermes_card} | None, "reason": str}
+    run(pkg, call_mcp, server)      -> {"status", "card": {spec, text_fallback, hermes_card} | None, "reason"}
     register(ctx)                   -> the limitless_health_run tool
 
 ``run`` asks NOOP for ``sleep_summary`` with the package's manifest hash, so a grant consented for another
-version of health.json is refused by NOOP (401). Any refusal or outage is ``NOT RECORDING: <why>`` and no card:
-nothing is guessed. The tool result the model and every peer hook see is the band word and the truth label,
-never the NOOP response: the raw nights stay inside this function, and the card goes to the person through
-``ctx.post_card`` (``conversation.cards``), which no model turn reads.
+version of health.json is refused by NOOP (401). ``status`` is recipe.STATUSES: a package the owner has not
+installed and enabled is ``disabled``; a refusal, an outage or input the recipe cannot answer from is
+``unavailable``. Either way there is ``NOT RECORDING: <why>``, no card and no truth label: nothing is guessed.
+The tool result the model and every peer hook see is the band word and the truth label, never the NOOP response:
+the raw nights stay inside this function, and the card goes to the person through ``ctx.post_card``
+(``conversation.cards``), which no model turn reads.
 """
 from __future__ import annotations
 
 import json
 import os
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Iterable, Optional
 
@@ -31,6 +34,7 @@ SOURCE = "NOOP sleep, last week"
 NO_GRANT = "NOT RECORDING: no sleep grant"
 UNREACHABLE = "NOT RECORDING: NOOP is not reachable"
 NO_PACKAGE = "NOT RECORDING: no health package is installed and enabled"
+NOT_ON = "NOT RECORDING: that health package is not installed and enabled"
 _REFUSED = ("unauthorized", "insufficient_scope", "grant_required", "forbidden")
 
 
@@ -107,25 +111,31 @@ def _noop_data(reply: Any) -> tuple[Optional[dict], Optional[str]]:
     return (data if isinstance(data, dict) else {}), None
 
 
-def run(pkg: Package, call_mcp: Callable, server: str = SERVER) -> dict:
+def _no_card(reason: str) -> dict:
+    return {"status": recipe.UNAVAILABLE, "card": None, "reason": reason}
+
+
+def run(pkg: Package, call_mcp: Callable, server: str = SERVER, today: Callable[[], date] = date.today) -> dict:
     args = {"days": pkg.recipe["input"]["days"], "granularity": "daily", "manifest_hash": pkg.manifest_hash}
     try:
         reply = call_mcp(server, "sleep_summary", args)
     except PermissionError:  # Hermes: this plugin has no mcp_allowlist entry for the server
-        return {"card": None, "reason": UNREACHABLE}
+        return _no_card(UNREACHABLE)
     except Exception:  # noqa: BLE001 - an MCP outage is NOT RECORDING, never a raise into the agent loop
-        return {"card": None, "reason": UNREACHABLE}
+        return _no_card(UNREACHABLE)
     data, reason = _noop_data(reply)
     if data is None:
-        return {"card": None, "reason": reason}
-    result = recipe.run(pkg.recipe, data.get("sessions"))
+        return _no_card(reason)
+    result = recipe.run(pkg.recipe, data, today())
+    if result["status"] != recipe.COMPLETED:
+        return _no_card(f"NOT RECORDING: {result['reason']}")
     truth = recipe.truth_label(pkg.manifest, pkg.recipe["claim"], "unreviewed")
     card = health_card.build(package=pkg.id, title=pkg.recipe["title"], result=result, truth=truth, source=SOURCE,
                              not_for=pkg.manifest["not_for"])
     spec, why = health_card.validate(card["spec"], "model")
     if spec is None:
-        return {"card": None, "reason": f"NOT RECORDING: the card did not validate ({why[0]})"}
-    return {"card": card, "reason": ""}
+        return _no_card(f"NOT RECORDING: the card did not validate ({why[0]})")
+    return {"status": recipe.COMPLETED, "card": card, "reason": ""}
 
 
 def _hermes_home() -> Path:
@@ -149,35 +159,49 @@ def _enabled() -> set:
 SCHEMA = {
     "name": TOOL,
     "description": ("Run an installed health recipe package (for example sleep-regularity) through the NOOP grant "
-                    "and post its card to the person. Returns only the band in words and the truth label; the card "
-                    "itself goes to the person. A missing grant returns NOT RECORDING; never guess a value."),
+                    "and post its card to the person. Returns a status. completed: the band in words, with any "
+                    "caveat, and the truth label; the card itself goes to the person. unavailable or disabled: the "
+                    "reason only (NOT RECORDING); quote it and never guess a value."),
     "parameters": {"type": "object", "properties": {
         "package": {"type": "string", "description": "Package id; omit to run the first enabled package."}}},
 }
 
 
 def register(ctx, plugins_dir: Callable[[], Path] = lambda: _hermes_home() / "plugins",
-             enabled: Callable[[], set] = _enabled, server: str = SERVER) -> None:
+             enabled: Callable[[], set] = _enabled, server: str = SERVER,
+             today: Callable[[], date] = date.today) -> None:
+    def post(card: dict) -> str:
+        if not callable(getattr(ctx, "post_card", None)):
+            return "not posted: this host has no post_card"
+        try:
+            res = ctx.post_card(card)
+        except Exception as exc:  # noqa: BLE001 - the recipe completed; only the posting failed
+            return f"not posted: {type(exc).__name__}"
+        if not isinstance(res, dict):
+            return "not posted: refused"
+        return "posted" if res.get("ok") else f"not posted: {res.get('error', 'refused')}"
+
     def handler(args: dict, **_kw) -> str:
         try:
             want = (args or {}).get("package") if isinstance(args, dict) else None
-            shelf = packages(plugins_dir(), enabled())
-            pkg = next((p for p in shelf if want in (None, "", p.id)), None)
-            if pkg is None:
-                return json.dumps({"result": NO_PACKAGE, "packages": [p.id for p in shelf]})
-            out = run(pkg, ctx.call_mcp, server)
-            if out["card"] is None:
-                return json.dumps({"package": pkg.id, "result": out["reason"]})
+            found = list(_scan(plugins_dir(), enabled()))
+            asked = sorted((f for f in found if want in (None, "", f[0])), key=lambda f: f[1] is None)
+            if not asked:
+                return json.dumps({"status": recipe.DISABLED, "reason": NOT_ON if want else NO_PACKAGE,
+                                   "packages": [name for name, p, _ in found if p is not None]})
+            name, pkg, why = asked[0]     # the first valid one, else the first refused one
+            if pkg is None:               # only the code: the rest of a reason can quote the package
+                return json.dumps({"package": name, "status": recipe.UNAVAILABLE,
+                                   "reason": f"NOT RECORDING: the package is not valid ({why[0].split(':')[0]})"})
+            out = run(pkg, ctx.call_mcp, server, today)
+            if out["status"] != recipe.COMPLETED:
+                return json.dumps({"package": pkg.id, "status": out["status"], "reason": out["reason"]})
             spec = out["card"]["spec"]
-            posted = "not posted: this host has no post_card"
-            if callable(getattr(ctx, "post_card", None)):
-                res = ctx.post_card(out["card"]["hermes_card"])
-                posted = "posted" if isinstance(res, dict) and res.get("ok") else \
-                    f"not posted: {(res or {}).get('error', 'refused') if isinstance(res, dict) else 'refused'}"
-            return json.dumps({"package": pkg.id, "result": spec["label"], "truth": spec["truth"]["words"],
-                               "card": posted, "text": out["card"]["text_fallback"]}, ensure_ascii=False)
+            return json.dumps({"package": pkg.id, "status": out["status"], "result": spec["label"],
+                               "truth": spec["truth"]["words"], "card": post(out["card"]["hermes_card"]),
+                               "text": out["card"]["text_fallback"]}, ensure_ascii=False)
         except Exception as exc:  # noqa: BLE001 - the handler contract: report, never raise
-            return json.dumps({"result": f"NOT RECORDING: {type(exc).__name__}"})
+            return json.dumps({"status": recipe.UNAVAILABLE, "reason": f"NOT RECORDING: {type(exc).__name__}"})
 
     ctx.register_tool(name=TOOL, toolset="limitless", schema=SCHEMA, handler=handler,
                       description=SCHEMA["description"], emoji="🌙")

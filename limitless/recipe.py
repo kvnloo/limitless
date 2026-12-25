@@ -9,12 +9,17 @@ A recipe is data, not code: one input from a fixed list, one computation from a 
 
 ``parse`` fails closed: an unknown key or value, or any string that names a host, a path or a capability
 (``net.*``, ``fs.*``, ``tool.*``, ``://``, a slash) is refused, so a recipe cannot reach anything Limitless
-did not hand it. ``run`` maps NOOP's nightly rows to a band word and never raises; it never returns a number.
+did not hand it. ``run`` maps NOOP's sleep reply to a band word and never raises; it never returns a number.
+Its ``status`` is one of three words: ``completed`` (a band and a label), ``unavailable`` (it is on, but this
+input gives no answer) or ``disabled`` (the owner has it off; only the shelf says that). Anything but completed
+carries a plain ``reason`` and no band, so there is no card and no truth label: a rung is for a claim, and
+nothing was claimed. Broken input is unavailable, and doubtful input is a caveat in the label, never silence.
 ``truth_label`` is the rung a card may show: the lower of the manifest's and the recipe's claim, capped at
 association for every package nobody has reviewed (all of them, in v0).
 """
 from __future__ import annotations
 
+import math
 import re
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from typing import Any, Optional
@@ -29,7 +34,21 @@ CAP = "association"          # the highest rung an unreviewed package may show; 
 RUNG_WORDS = {"measured": "measured: read from a device", "derived": "derived: worked out from measurements",
               "association": "association: seen together, not shown to cause"}
 BANDS = regularity.WORDS
-UNKNOWN = {"band": "unknown", "label": "unknown: too few nights with sleep times"}
+STATUSES = COMPLETED, UNAVAILABLE, DISABLED = "completed", "unavailable", "disabled"
+NO_NIGHTS = "NOOP sent no nightly sleep times"
+NOT_NOW = "the sleep times are not from the days asked for"
+UNUSABLE = "some nights have no usable sleep times"
+BAD_DATES = "the dates of the nights repeat or are out of order"
+BAD_LENGTH = "bed and wake times do not match the length of the night"
+STUCK = "every night has the very same times, as a stuck reading would"
+TOO_FEW = "too few nights with sleep times"
+UNREADABLE = "the sleep times could not be read"
+REASONS = (NO_NIGHTS, NOT_NOW, UNUSABLE, BAD_DATES, BAD_LENGTH, STUCK, TOO_FEW, UNREADABLE)
+MISSING = "some nights missing"
+REPEATS = "some times repeat exactly"
+JUMP = "one jump, as after travel or a clock change"
+ONE_NIGHT = "one night decides it"
+CAVEATS = (MISSING, REPEATS, JUMP, ONE_NIGHT)   # the last two never come together, so a label fits health_card's limit
 _FORBIDDEN = re.compile(r"^\s*(net|fs|tool|exec|env|http|https|file)\s*[.:]|://|[/\\]|\.\.", re.IGNORECASE)
 _KEYS = {"v", "title", "input", "compute", "claim"}
 
@@ -73,6 +92,10 @@ def parse(r: Any) -> tuple[Optional[dict], list[str]]:
     return (None, why) if why else (r, [])
 
 
+class _Unavailable(Exception):
+    """The input gives no answer; the message is the reason."""
+
+
 def _clock(s: Any) -> Optional[dtime]:
     try:
         return datetime.strptime(s, "%H:%M").time() if isinstance(s, str) else None
@@ -80,35 +103,110 @@ def _clock(s: Any) -> Optional[dtime]:
         return None
 
 
-def _span(row: Any) -> Optional[tuple]:
-    """One NOOP nightly row {wakeDay, bed, wake} -> (wakeDay, (start_s, end_s)) on a UTC clock face."""
-    if not isinstance(row, dict):
-        return None
-    wake_day = row.get("wakeDay")
+def _date(s: Any) -> Optional[date]:
     try:
-        day = date.fromisoformat(wake_day) if isinstance(wake_day, str) else None
+        return date.fromisoformat(s) if isinstance(s, str) else None
     except ValueError:
         return None
-    bed, wake = _clock(row.get("bed")), _clock(row.get("wake"))
-    if day is None or bed is None or wake is None:
+
+
+def _night(row: Any) -> Optional[tuple]:
+    """One NOOP nightly row {wakeDay, bed, wake, durationMin} -> (start, end, minutes by which the clock times and
+    the length disagree) on a UTC clock face; None when any of the four is unusable."""
+    if not isinstance(row, dict):
+        return None
+    day, bed, wake, length = _date(row.get("wakeDay")), _clock(row.get("bed")), _clock(row.get("wake")), \
+        row.get("durationMin")
+    if day is None or bed is None or wake is None or bed == wake:
+        return None
+    if isinstance(length, bool) or not isinstance(length, (int, float)) or not math.isfinite(length):
         return None
     end = datetime.combine(day, wake, timezone.utc)
     start = datetime.combine(day if bed < wake else day - timedelta(days=1), bed, timezone.utc)
-    return day.isoformat(), (start.timestamp(), end.timestamp())
+    return start, end, abs((end - start).total_seconds() / 60 - length)
 
 
-def run(r: dict, sessions: Any) -> dict:
-    """``{band, label}`` for NOOP's nightly sleep rows; ``unknown`` when there are too few to say. Never raises."""
-    days = r["input"]["days"]
-    spans = [s for s in map(_span, sessions if isinstance(sessions, list) else []) if s is not None][-days:]
-    nights = [{"night": d, "wearable": list(span)} for d, span in spans]
+def _sse(ys: list) -> float:
+    mean = sum(ys) / len(ys)
+    return sum((y - mean) ** 2 for y in ys)
+
+
+def _jumps(nights: list) -> bool:
+    """Whether one step explains the midpoints better than a steady drift does. The step must be as large as a
+    drift that counts and the nights as close to it as to a drift line (regularity's own two limits)."""
+    mids = [(a + (b - a) / 2) for a, b, _ in nights]
+    clock = [m.hour * 60 + m.minute + m.second / 60 for m in mids]
+    mean, _ = regularity._circ(clock)
+    ys = [regularity._signed(c, mean) for c in clock]
+    xs = [float(b.toordinal()) for _, b, _ in nights]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    line = _sse(ys) - sum((x - mx) * (y - my) for x, y in zip(xs, ys)) ** 2 / _sse(xs)
+    step, size = min((_sse(ys[:i]) + _sse(ys[i:]), abs(sum(ys[i:]) / len(ys[i:]) - sum(ys[:i]) / i))
+                     for i in range(1, len(ys)))
+    return step < line and size >= regularity.DRIFT_MIN and \
+        math.sqrt(step / len(ys)) <= regularity.STEADY_SPREAD_MIN
+
+
+def _pattern(nights: list, need: int = regularity.MIN_NIGHTS) -> Optional[str]:
+    """regularity's band for the nights; None when it says unknown."""
+    return regularity.regularity([{"night": b.date().isoformat(), "wearable": [a.timestamp(), b.timestamp()]}
+                                  for a, b, _ in nights], need, timezone.utc)["wearable"]["pattern"]
+
+
+def _read(data: Any, days: int, today: date) -> tuple:
+    """NOOP's sleep_summary reply -> (band, caveats). Raises _Unavailable unless each date comes once, oldest
+    first, inside ``window``, with a length that matches the clock times. NOOP sends a night slept in two blocks of
+    three hours or more as two rows on one date; which one is the night is not ours to guess, so that is no answer."""
+    rows = data.get("sessions") if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise _Unavailable(NO_NIGHTS)
+    window = data.get("window")
+    last = _date(window.get("to")) if isinstance(window, dict) else None
+    if last is None or abs((last - today).days) > 1:      # the phone may be a time zone away from this host
+        raise _Unavailable(NOT_NOW)
+    nights = [n for n in map(_night, rows) if n is not None]
+    if len(nights) < len(rows):
+        raise _Unavailable(UNUSABLE)
+    dates = [end.date() for _, end, _ in nights]
+    if any(b <= a for a, b in zip(dates, dates[1:])):
+        raise _Unavailable(BAD_DATES)
+    if dates and not last - timedelta(days=days) < dates[0] <= dates[-1] <= last:
+        raise _Unavailable(NOT_NOW)
+    # NOOP cuts clock times to the minute and rounds the length, so they agree to a minute. Daylight saving makes
+    # one night in a window differ by an hour.
+    off = [gap for _, _, gap in nights if gap > 1]
+    clock_change = len(off) == 1 and abs(off[0] - 60) <= 1
+    if off and not clock_change:
+        raise _Unavailable(BAD_LENGTH)
+    band = _pattern(nights)
+    if band is None:
+        raise _Unavailable(TOO_FEW)
+    times = [(a.time(), b.time()) for a, b, _ in nights]
+    beds, wakes = zip(*times)
+    if len(set(times)) == 1:
+        raise _Unavailable(STUCK)
+    repeats = len(set(beds)) == 1 or len(set(wakes)) == 1 or any(a == b for a, b in zip(times, times[1:]))
+    jump = clock_change or _jumps(nights)
+    one_night = not jump and any(_pattern(nights[:i] + nights[i + 1:], len(nights) - 1) != band
+                                 for i in range(len(nights)))
+    found = {MISSING: len(nights) < days, REPEATS: repeats, JUMP: jump, ONE_NIGHT: one_night}
+    return band, [c for c in CAVEATS if found[c]]
+
+
+def unavailable(reason: str) -> dict:
+    return {"status": UNAVAILABLE, "reason": reason}
+
+
+def run(r: dict, data: Any, today: date) -> dict:
+    """``{status: completed, band, label}`` for NOOP's sleep_summary reply, else ``{status: unavailable, reason}``.
+    The label is the band in words, then any caveats. ``today`` is this host's date. Never raises."""
     try:
-        k = regularity.regularity(nights, tz=timezone.utc)["wearable"]
-    except Exception:  # noqa: BLE001 - malformed rows are unknown, never a guess
-        return dict(UNKNOWN)
-    if not k.get("known") or k.get("pattern") not in BANDS:
-        return dict(UNKNOWN)
-    return {"band": k["pattern"], "label": BANDS[k["pattern"]]}
+        band, caveats = _read(data, r["input"]["days"], today)
+        return {"status": COMPLETED, "band": band, "label": "; ".join([BANDS[band], *caveats])}
+    except _Unavailable as exc:
+        return unavailable(str(exc))
+    except Exception:  # noqa: BLE001 - whatever else is wrong with the reply is no answer, never a guess
+        return unavailable(UNREADABLE)
 
 
 def truth_label(manifest: dict, claim: dict, review_state: str) -> dict:

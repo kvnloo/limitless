@@ -60,6 +60,30 @@ optional key, `strength`, beside the envelope, for the newest prediction's or th
 envelope's four fields never change, `value` is as it was, and nothing is written or sent. The week review
 message is unchanged for now.
 
+## On health recipes: a status, then a rung
+
+`limitless_health_run` (`limitless/health_shelf.py`, `limitless/recipe.py`) answers with one `status`, and the
+truth label (a rung in words, capped at association for a package nobody has reviewed) comes only with an answer:
+
+| `status` | When | Beside it |
+|---|---|---|
+| completed | the recipe read the nights and has a band | `result` (the band, then any caveat), `truth`, the card |
+| unavailable | the package is on, but there is no answer: no grant, NOOP out of reach, an invalid package, or sleep times it cannot answer from | `reason` |
+| disabled | the owner has not installed and enabled the package | `reason` |
+
+The status says whether the recipe ran to an answer; the rung says how strong that answer is. They never overlap:
+a rung is for a claim, so without an answer there is no rung and no card. This is the envelope's own rule (no value,
+then a `reason`) with a word in front. A missing grant is unavailable, not disabled, because NOOP answers the same
+way whether it was never given, revoked or expired.
+
+Sleep times that contradict themselves (repeated or disordered dates, a length that does not match the clock times,
+unusable rows, the wrong days, every night identical) are unavailable. So is a night slept in two blocks of three
+hours or more, which NOOP sends as two rows on one date. Sleep times that are whole but doubtful are
+completed with a caveat: "some nights missing", "some times repeat exactly", "one jump, as after travel or a clock
+change", "one night decides it". `python3 -I tests/recipe_faults.py` breaks synthetic nights one way at a time and
+prints what the recipe did. NOOP sends clock times without a UTC offset, so some time zone shifts cannot be told from
+a change of habit; `tests/test_recipe_faults.py` lists every fault that can still pass without a word.
+
 ## Example
 
 Real output of `python3 -I scripts/evidence_ladder_example.py` (synthetic claims and a temporary synthetic

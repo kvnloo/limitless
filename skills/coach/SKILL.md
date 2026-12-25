@@ -89,6 +89,8 @@ Each result is `{value, modality, age_h, evidence_tier}`, often with a `label`.
   indirect (a fresh proxy), stale (old or of unknown age), none (no value).
 - A null value with a `reason` is unknown. Unknown is never zero and never a no: say "unknown" and
   quote the reason. Never fill a gap with a guess.
+- limitless_health_run answers with a `status` instead: completed (say its caveat and truth words too),
+  unavailable or disabled (quote the reason, and say nothing about how the person slept).
 
 ## Habits
 
