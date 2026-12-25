@@ -119,6 +119,9 @@ is a resting state only for a digest-only carrier (see Held rows) that the trans
 and its rows are `held` again for the next digest. A dedup hold never
 comes due and can only expire.
 
+A failed send names its retry time: the `release_after` the caller gives, else `FLUSH_RETRY_S` (300 s) after the
+attempt took its slot. A dead transport is tried once per that delay, not once per tick.
+
 ## The budget
 
 ```sql

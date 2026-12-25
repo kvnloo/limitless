@@ -189,6 +189,23 @@ class Digest(unittest.TestCase):
         self.assertIsNotNone(dl.flush_held(self.db, T, day_start=DAY, now=NOW + dl.FLUSH_RETRY_S + 1))
         self.assertEqual(n(), 2)
 
+    def test_a_failed_message_with_no_release_after_is_tried_once_per_retry_delay_not_once_per_tick(self):   # murtazox04, #211
+        row_id = dl.reserve(self.db, T, "x", day_start=DAY, now=NOW).id
+        dl.mark_failed(self.db, row_id)
+        attempts = [NOW]
+        for now in (NOW + 2, NOW + 4, NOW + dl.FLUSH_RETRY_S - 1, NOW + dl.FLUSH_RETRY_S, NOW + dl.FLUSH_RETRY_S + 2):
+            for r in dl.due_held(self.db, now):
+                if dl.release(self.db, r["id"], day_start=DAY, now=now).state == "queued":
+                    attempts.append(now)
+                    dl.mark_failed(self.db, r["id"])
+        self.assertEqual(attempts, [NOW, NOW + dl.FLUSH_RETRY_S])
+        self.assertEqual(self.row(row_id)["release_after"], NOW + 2 * dl.FLUSH_RETRY_S)   # from the last attempt
+
+    def test_a_failed_send_keeps_the_retry_time_the_caller_names(self):
+        row_id = dl.reserve(self.db, T, "x", day_start=DAY, now=NOW).id
+        dl.mark_failed(self.db, row_id, release_after=NOW + 7)
+        self.assertEqual(self.row(row_id)["release_after"], NOW + 7)
+
     def test_a_quiet_or_sleep_hold_without_release_after_is_refused_and_a_cap_hold_is_due_at_once(self):
         for hold in dl.HOLD_REASONS:
             with self.assertRaises(ValueError):

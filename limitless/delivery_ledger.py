@@ -35,7 +35,7 @@ HOLD_REASONS = ("quiet", "sleep")          # the holds a caller decides; cap and
 PUSH_LINES = 6         # the push shape's cap: a carrier and the digest under it share these lines
 DIGEST_WIDTH = 40      # a held row's title line is cut to this many characters in the digest
 FLUSH_QUIET_S = 300.0  # flush_held sends nothing when a message went out within this many seconds
-FLUSH_RETRY_S = 300.0  # flush_held waits this long after a failed digest before building another
+FLUSH_RETRY_S = 300.0  # the wait after a failed send: before the next digest, or a failed row's default release_after
 DIGEST_JOB = "digest"  # job_id of a digest-only carrier
 EVENT_KEY_PREFIX = "once:"   # an event key (once:wake_brief:<event time>) dedupes forever, not for one budget day
 
@@ -211,7 +211,7 @@ def reserve(conn, target: str, body: str, *, day_start: float, now: float, cap: 
     4. queued.
 
     ``release_after`` is stored on a held row for ``due_held`` (never on a dedup hold: a duplicate never goes).
-    A ``quiet`` or ``sleep`` hold requires it; only ``cap`` and ``failed`` rows may have it empty (due at once).
+    A ``quiet`` or ``sleep`` hold requires it; only a ``cap`` hold may leave it empty (due at once).
     ``window_class`` ``wind_down`` is stored as ``anytime``.
 
     ``fold=True`` makes a ``queued`` row a carrier: in the same transaction the target's due held rows that fit
@@ -297,7 +297,9 @@ def name_stale_unknown(conn, now: float, after_s: float) -> int:
 
 def mark_failed(conn, row_id: int, release_after: "float | None" = None) -> None:
     """queued or unknown -> held, reason ``failed``: the transport said it did not deliver. The slot is freed
-    (its ``reserved_at`` is cleared) and the row waits for ``release`` like any other held row. The rows folded
+    (its ``reserved_at`` is cleared) and the row waits for ``release`` like any other held row, until
+    ``release_after``: when the caller gives none, FLUSH_RETRY_S after this attempt took its slot, so a dead
+    transport is tried once per that delay, not once per tick. The rows folded
     into it go back to ``held`` in the same transaction, ``carrier_id`` cleared and their own reason kept. A
     digest-only carrier (``flush_held``) goes to ``failed`` instead and is not retried: its rows are held again
     and the next flush makes a new digest."""
@@ -308,7 +310,8 @@ def mark_failed(conn, row_id: int, release_after: "float | None" = None) -> None
             _move(conn, row_id, ("queued", "unknown"), "failed", ", reserved_at = NULL")
         else:
             _move(conn, row_id, ("queued", "unknown"), "held",
-                  ", reason = 'failed', reserved_at = NULL, release_after = ?", (release_after,))
+                  ", reason = 'failed', release_after = COALESCE(?, reserved_at + ?), reserved_at = NULL",
+                  (release_after, FLUSH_RETRY_S))
         conn.execute("UPDATE delivery SET state = 'held', carrier_id = NULL WHERE carrier_id = ? AND state = 'folded'",
                      (row_id,))
         conn.execute("COMMIT")
@@ -342,8 +345,8 @@ def release(conn, row_id: int, *, day_start: float, now: float, cap: int = DEFAU
 
 
 def due_held(conn, now: float) -> list:
-    """The held rows a periodic pass may try to ``release`` now: ``release_after`` empty (``cap`` and
-    ``failed`` rows) or passed, oldest first. Dedup holds never come due; a ``folded`` row is not held and
+    """The held rows a periodic pass may try to ``release`` now: ``release_after`` empty (a ``cap``
+    hold) or passed, oldest first. Dedup holds never come due; a ``folded`` row is not held and
     never comes due."""
     return [dict(r) for r in conn.execute(
         "SELECT * FROM delivery WHERE state = 'held' AND reason <> 'dedup'"
@@ -439,7 +442,7 @@ def flush_held(conn, target: str, *, day_start: float, now: float, cap: int = DE
     important row (``bypass`` rows count as ``peak``), and folds the oldest rows that fit PUSH_LINES. With no
     slot, or nothing to fold, returns None and every row stays held. A failed digest-only carrier is not
     retried (``mark_failed``) and counts as recent by ``created_at`` for ``FLUSH_RETRY_S``, so a dead transport
-    is tried once per that delay, not once per tick. A ``cap`` or ``failed`` row with no ``release_after`` is
+    is tried once per that delay, not once per tick. A ``cap`` row with no ``release_after`` is
     due at once: the caller must not run this inside the recipient's quiet or sleep window."""
     _check_args(target, "anytime", day_start, now, cap)
     conn.execute("BEGIN IMMEDIATE")
