@@ -81,8 +81,11 @@ hermes kanban create --assignee worker-a --body <rules + queue> --idempotency-ke
   --goal --created-by limitless-sleep-ingest --json "Night run: work the queue"
 ```
 
-- One card per activation. The key is also recorded in `night-queue.json`, so a second on-row in the same
-  activation (the poller catching up, the phone firing twice) creates nothing; the kanban key is the backstop.
+- A repeat on in the same activation creates nothing; the recorded activation key and the kanban key
+  prevent duplicates. A later activation reuses the same card unless new work was queued.
+- Reuse is limited to the same local 18:00–noon window, so neither a chain of toggles nor an afternoon nap
+  can carry the card into the next night. Afternoon activations can still create their own cards.
+- A missing off does not start a new activation: another on is treated as a repeat until an off is recorded.
 - The body lists the queue top first, or the priorities fallback. worker-a routes each item through
   `policy/bot-routing.yaml` within `routing.json` caps; the plugin does not route.
 - A failed create is reported on stderr; the next on push retries under the same key.
@@ -91,7 +94,8 @@ hermes kanban create --assignee worker-a --body <rules + queue> --idempotency-ke
 
 ## The wake brief
 
-`Overnight:` gains the Night run card's children created since the activation began, from
+`Overnight:` gains the Night run card's children created since its original activation began, even after
+a same-night toggle. It reads from
 `~/.hermes/kanban.db` (`$LIMITLESS_KANBAN_DB`), read-only: done, failed (blocked or triage) and still running,
 in count words, after the work-queue counts when there are any. For example:
 `Overnight: night run: a few done, one failed, one still running`. Never a card title or a name. No board, or no card for the latest activation, leaves the line
