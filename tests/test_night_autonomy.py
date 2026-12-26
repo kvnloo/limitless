@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -276,7 +277,83 @@ class Queue(Base):
 
 
 class Dispatch(Base):
-    """(d) one card per activation, the queue in order, the env stripped; off creates nothing."""
+    """(d) one card per night unless new work is queued; off creates nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(time.tzset)
+        tz = mock.patch.dict(os.environ, TZ="UTC0")
+        tz.start()
+        self.addCleanup(tz.stop)
+        time.tzset()
+        self.run_card = FakeKanban()
+
+    def push(self, payload, at):
+        return sleep_ingest.ingest(self.st, payload, datetime.fromisoformat(at).timestamp(),
+                                   write=True, env=self.env, run=self.run_card)
+
+    def test_overnight_wakeup_reuses_original_card(self):
+        start = "2033-05-17T23:00"
+        self.push(ON, start)
+        self.push(OFF, "2033-05-18T02:00")
+        out = self.push(ON, "2033-05-18T04:00")
+        self.assertEqual(len(self.run_card.calls), 1)
+        self.assertTrue(any("reusing card" in line for line in out))
+
+        # Even a longer wake-up and a second reactivation use the first key and count from its start.
+        self.push(OFF, "2033-05-18T04:30")
+        self.push(ON, "2033-05-18T09:00")
+        self.assertEqual(len(self.run_card.calls), 1)
+        first = datetime.fromisoformat(start).timestamp()
+        with mock.patch.object(night_queue, "child_counts", return_value={}) as counts:
+            night_queue.night_counts(self.st, datetime(2033, 5, 18, 10).timestamp(), self.env)
+        self.assertEqual(counts.call_args[0][1:], (night_queue.key(first), first))
+
+    def test_next_night_gets_its_own_card_after_a_chain_of_toggles(self):
+        for payload, at in ((ON, "2033-05-17T23:00"), (OFF, "2033-05-18T02:00"),
+                            (ON, "2033-05-18T04:00"), (OFF, "2033-05-18T05:00"),
+                            (ON, "2033-05-18T09:00"), (OFF, "2033-05-18T22:59")):
+            self.push(payload, at)
+        self.assertEqual(len(self.run_card.calls), 1)
+        self.push(ON, "2033-05-18T23:00")
+        self.assertEqual(len(self.run_card.calls), 2)
+
+    def test_afternoon_nap_is_separate_from_both_nights(self):
+        for payload, at in ((ON, "2033-05-18T11:00"), (OFF, "2033-05-18T11:59"),
+                            (ON, "2033-05-18T12:01"), (OFF, "2033-05-18T12:30"),
+                            (ON, "2033-05-18T17:55"), (OFF, "2033-05-18T17:59"),
+                            (ON, "2033-05-18T18:00")):
+            self.push(payload, at)
+        self.assertEqual(len(self.run_card.calls), 4)
+
+    def test_fall_back_night_uses_local_dates_not_utc_or_elapsed_hours(self):
+        with mock.patch.dict(os.environ, TZ="America/Chicago"):
+            time.tzset()
+            self.push(ON, "2033-11-05T23:00-05:00")
+            self.push(OFF, "2033-11-06T01:30-05:00")
+            self.push(ON, "2033-11-06T04:00-06:00")
+            self.assertEqual(len(self.run_card.calls), 1)
+            self.push(OFF, "2033-11-06T06:00-06:00")
+            self.push(ON, "2033-11-06T23:00-06:00")
+            self.assertEqual(len(self.run_card.calls), 2)
+
+    def test_missing_off_does_not_create_a_duplicate_or_a_fresh_activation(self):
+        self.push(ON, "2033-05-17T23:00")
+        self.push(ON, "2033-05-18T04:00")
+        self.push(ON, "2033-05-18T23:00")  # stale activation; ingest cannot infer an off
+        self.assertEqual(len(self.run_card.calls), 1)
+        self.push(OFF, "2033-05-18T23:01")
+        self.push(ON, "2033-05-18T23:02")
+        self.assertEqual(len(self.run_card.calls), 2)
+
+    def test_legacy_state_without_creation_time_or_alias_reuses_activation_key(self):
+        first = datetime(2033, 5, 17, 23).timestamp()
+        put(self.st, {"at": first, "on": True})
+        night_queue.save(self.st, {"items": [], "night": {"key": night_queue.key(first), "card": "t_old"}})
+        self.push(OFF, "2033-05-18T02:00")
+        self.push(ON, "2033-05-18T04:00")
+        self.assertEqual(len(self.run_card.calls), 0)
+        self.assertEqual(night_queue.load(self.st)["night"]["card"], "t_old")
 
     def test_two_on_rows_in_one_activation_make_one_card(self):
         night_queue.add(self.st, "first thing", NOW - H)
@@ -313,6 +390,27 @@ class Dispatch(Base):
         sleep_ingest.ingest(self.st, ON, NOW + 24 * H, write=True, env=self.env, run=run)
         self.assertEqual(len(run.calls), 2)
         self.assertIn(night_queue.FALLBACK, run.calls[0][0][run.calls[0][0].index("--body") + 1])
+
+    def test_a_quick_off_and_on_reuses_the_card(self):
+        run = FakeKanban()
+        for payload, at in ((ON, NOW), (OFF, NOW + 70), (ON, NOW + 2040)):
+            out = sleep_ingest.ingest(self.st, payload, at, write=True, env=self.env, run=run)
+        self.assertEqual(len(run.calls), 1)
+        self.assertTrue(any("reusing card" in line for line in out))
+        night = night_queue.load(self.st)["night"]
+        self.assertEqual(night["key"], night_queue.key(NOW + 2040))
+        self.assertEqual(night["card_key"], night_queue.key(NOW))   # the wake brief counts the first card
+        with mock.patch.object(night_queue, "child_counts", return_value={}) as counts:
+            night_queue.night_counts(self.st, NOW + 3000, self.env)
+        self.assertEqual(counts.call_args[0][1:], (night_queue.key(NOW), NOW))
+
+    def test_newly_queued_work_still_gets_its_own_card(self):
+        run = FakeKanban()
+        sleep_ingest.ingest(self.st, ON, NOW, write=True, env=self.env, run=run)
+        sleep_ingest.ingest(self.st, OFF, NOW + 70, write=True, env=self.env, run=run)
+        night_queue.add(self.st, "one more thing", NOW + 100)
+        sleep_ingest.ingest(self.st, ON, NOW + 2040, write=True, env=self.env, run=run)
+        self.assertEqual(len(run.calls), 2)
 
     def test_failed_create_is_retried_under_the_same_key(self):
         def broken(cmd, **kw):

@@ -3,7 +3,7 @@
     load(state_dir)                          # {"items": [...], "night": {...}?}; empty when missing or unreadable
     active(data)                             # the items still in the queue (queued or dispatched), in order
     add / move / drop(state_dir, ..., now)   # one atomic write each (temp file, mode 0600, rename)
-    dispatch(state_dir, start, now, env, run)# ONE `hermes kanban create` per Sleep activation
+    dispatch(state_dir, start, now, env, run)# ONE `hermes kanban create` per night unless new work is queued
     night_counts(state_dir, now, env, home)  # the night card's children by status, for the wake brief
 
 ``night-queue.json`` in the state dir: ``{"items": [{id, text, added, by, status, card?}], "night": {key, card}}``.
@@ -15,7 +15,8 @@ Dispatch (bin/limitless-sleep-ingest --write, Sleep on): one card ``Night run: w
 queue snapshot in order, idempotency key ``night:<activation start iso>`` and goal mode. The key is recorded here
 too, so a second on-row in the same activation creates nothing (the kanban key is the backstop). The env loses
 HERMES_KANBAN_* and HERMES_DELEGATED_CHILD_CONTEXT first, so a card made from inside a worker or webhook run never
-inherits that worker's board fence. Sleep off creates nothing and stops nothing.
+inherits that worker's board fence. Across activations in the same local overnight window, the first card
+is reused if nothing new is queued. Sleep off creates nothing and stops nothing.
 """
 from __future__ import annotations
 
@@ -26,11 +27,12 @@ import sqlite3
 import subprocess
 import tempfile
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Mapping, Optional
 
 from .envelope import missing
+from .state_reader import parse_ts
 
 QUEUE_FILE = "night-queue.json"
 QUEUED, DISPATCHED, DONE, DROPPED = "queued", "dispatched", "done", "dropped"
@@ -40,6 +42,8 @@ TITLE = "Night run: work the queue"
 ASSIGNEE = "tek"
 KEY_PREFIX = "night:"
 BIN_ENV, DB_ENV = "LIMITLESS_HERMES_BIN", "LIMITLESS_KANBAN_DB"
+# Local overnight window: noon separates morning returns to sleep from afternoon naps.
+NIGHT_START_H, NIGHT_END_H = 18, 12
 CREATE_TIMEOUT_S = 20                  # under the webhook route script's thirty-second limit
 FALLBACK = "The queue is empty: take limitless_priorities' first unmet outcome."
 RULES = (
@@ -224,15 +228,38 @@ def _card_id(stdout: str) -> Optional[str]:
     return v if isinstance(v, str) else None
 
 
+def _activation_start(card_key) -> Optional[float]:
+    return parse_ts(card_key[len(KEY_PREFIX):]) if isinstance(card_key, str) and card_key.startswith(KEY_PREFIX) else None
+
+
+def _overnight_date(start: float) -> Optional[date]:
+    """The local evening date, or None for a daytime activation (noon to 18:00)."""
+    local = datetime.fromtimestamp(start)
+    if local.hour < NIGHT_END_H:
+        return local.date() - timedelta(days=1)
+    if local.hour >= NIGHT_START_H:
+        return local.date()
+    return None
+
+
 def dispatch(state_dir, start: float, now: float, env: Optional[Mapping[str, str]] = None,
              run: Callable = subprocess.run, write: bool = True) -> str:
-    """Create the activation's one Night run card (unless this activation already has one). Returns a plain line
-    saying what happened; never raises for a failed create (the next on-push retries under the same key)."""
+    """Create or reuse a Night run card. A failed create is retried on the next on-push under the same key."""
     env = os.environ if env is None else env
     data = load(state_dir)
     k = key(start)
-    if (data.get("night") or {}).get("key") == k:
+    night = data.get("night") or {}
+    if night.get("key") == k:
         return "night run: already created for this Sleep activation"
+    card_key = night.get("card_key") or night.get("key")
+    first = _activation_start(card_key)
+    overnight_date = _overnight_date(start)
+    if (night.get("card") and overnight_date is not None and first is not None
+            and first <= start <= now and _overnight_date(first) == overnight_date
+            and not any(i.get("status", QUEUED) == QUEUED for i in data.get("items", []))):
+        if write:   # alias the activation, keeping the original card's start for reuse and the wake brief
+            save(state_dir, dict(data, night=dict(night, key=k, card_key=card_key)))
+        return f"night run: reusing card {night['card']} (same night, nothing new queued)"
     items = active(data)
     cmd = command(env, start, items)
     if not write:
@@ -285,4 +312,9 @@ def night_counts(state_dir, now: float, env: Optional[Mapping[str, str]] = None,
     start = sleepmode.last_start(got)
     if start is None or not 0 <= now - start <= max_age_h * 3600:
         return None
-    return child_counts(db_path(env, home), key(start), start)
+    k = key(start)
+    night = load(state_dir).get("night") or {}
+    if night.get("key") == k and night.get("card_key"):     # a reused card: count from its own activation
+        k = night["card_key"]
+        start = _activation_start(k) or start
+    return child_counts(db_path(env, home), k, start)
